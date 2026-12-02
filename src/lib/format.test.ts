@@ -28,6 +28,10 @@ describe('format', () => {
     expect(lerValor('1.234,56')).toBe(1234.56);
     expect(lerValor('1234,5')).toBe(1234.5);
     expect(lerValor('1234.56')).toBe(1234.56);
+    expect(lerValor('1.000')).toBe(1000);
+    expect(lerValor('12.345')).toBe(12345);
+    expect(lerValor('10.5')).toBe(10.5);
+    expect(lerValor('-2.500')).toBe(-2500);
     expect(lerValor('1.234.567')).toBe(1234567);
     expect(lerValor('R$ 10')).toBe(10);
     expect(lerValor('-3,5')).toBe(-3.5);

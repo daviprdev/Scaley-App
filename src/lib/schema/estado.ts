@@ -28,6 +28,13 @@ const config = obj({
   supabaseAnonKey: opcional(texto(2000)),
   ultimaOrigem: opcional(obj({ tipo: origem, id })),
   ultimaCategoria: opcional(registro(id)),
+  notificacoes: opcional(
+    obj({
+      ativas: bool, resumoDiario: bool, horaResumo: str({ padrao: /^\d{2}:\d{2}$/ }),
+      limiteGastoDia: anulavel(naoNeg), limiteGastoMes: anulavel(naoNeg),
+      alertaTeto: bool, alertaAcimaMedia: bool, mostrarValores: bool, ultimoResumo: anulavel(data),
+    }),
+  ),
 });
 
 const perfil = obj({ nome: texto(80), apelido: texto(40), avatarEmoji: texto(16) });
@@ -56,6 +63,7 @@ const transacao = obj({
   categoriaId: opcional(id), origem, contaId: opcional(id), contaDestinoId: opcional(id), cartaoId: opcional(id),
   faturaId: opcional(id), operacaoId: opcional(id), diaOperacaoId: opcional(id), assinaturaId: opcional(id),
   vinculo: opcional(um('pagamentoFatura', 'diaReceita', 'diaCusto', 'compraInsumo', 'assinatura')),
+  importId: opcional(texto(400)),
   descricao: texto(300), criadoEm: instante,
 });
 

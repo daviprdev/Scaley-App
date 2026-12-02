@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Tema } from '@/types/domain';
-import { atualizarConfig } from '@/domain/config';
+import { atualizarConfig, NOTIFICACOES_PADRAO } from '@/domain/config';
+import type { ConfigNotificacoes } from '@/types/domain';
+import { notificar, pedirPermissao, permissaoAtual } from '@/lib/notificacoes';
+import { toast } from '@/store/toasts';
 import { apagarCofre } from '@/lib/crypto/vault';
 import { lerValor, paraCampo } from '@/lib/format';
 import { executar, useEstado } from '@/store/app';
@@ -38,6 +41,8 @@ export default function Configuracoes() {
         <Campo rotulo="Moeda principal" value="BRL (reais)" readOnly disabled dica="Contas em USDT ficam sempre em linha separada." />
       </div>
 
+      <Notificacoes />
+
       <Secao titulo="Atalhos">
         <ul className="cartao divide-y divide-borda text-sm">
           <li><Link to="/categorias" className="flex min-h-toque items-center justify-between px-3">Categorias <Icone nome="avancar" tamanho={16} /></Link></li>
@@ -65,5 +70,70 @@ function DialogoApagar({ aoFechar }: { aoFechar: () => void }) {
       <p className="text-sm">Isso remove o cofre cifrado deste aparelho. Não há como desfazer. Digite <strong>APAGAR</strong> para confirmar.</p>
       <Campo rotulo="Confirmação" className="mt-3" value={texto} onChange={(ev) => setTexto(ev.target.value)} autoComplete="off" />
     </Modal>
+  );
+}
+
+function Interruptor({ rotulo, dica, marcado, aoMudar, desabilitado }: { rotulo: string; dica?: string; marcado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean }) {
+  return (
+    <label className={`flex min-h-toque items-start gap-3 text-sm ${desabilitado ? 'opacity-60' : ''}`}>
+      <input type="checkbox" role="switch" className="mt-0.5 h-5 w-5 shrink-0" checked={marcado} disabled={desabilitado} onChange={(ev) => aoMudar(ev.target.checked)} />
+      <span>
+        <span className="font-medium">{rotulo}</span>
+        {dica && <span className="block text-xs text-fraco">{dica}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** Notificações locais: resumo do dia e alertas de gasto. */
+function Notificacoes() {
+  const e = useEstado();
+  const n: ConfigNotificacoes = { ...NOTIFICACOES_PADRAO, ...e.config.notificacoes };
+  const [permissao, setPermissao] = useState(permissaoAtual());
+  const [limDia, setLimDia] = useState(paraCampo(n.limiteGastoDia ?? undefined));
+  const [limMes, setLimMes] = useState(paraCampo(n.limiteGastoMes ?? undefined));
+  const salvar = (p: Partial<ConfigNotificacoes>, msg?: string) => executar((est) => atualizarConfig(est, { notificacoes: { ...NOTIFICACOES_PADRAO, ...est.config.notificacoes, ...p } }), msg);
+
+  async function ativar(v: boolean) {
+    if (v) {
+      const p = await pedirPermissao();
+      setPermissao(p);
+      if (p === 'indisponivel') toast('Este navegador não suporta notificações. Os alertas aparecem só dentro do app.', 'alerta');
+      else if (p === 'denied') toast('Notificações bloqueadas no navegador. Libere nas configurações do site/app.', 'alerta');
+    }
+    salvar({ ativas: v }, v ? 'Notificações ativadas.' : 'Notificações desativadas.');
+  }
+
+  return (
+    <Secao titulo="Notificações e alertas">
+      <div className="cartao flex flex-col gap-4 p-4">
+        <p className="rounded-raio bg-surface2 p-3 text-xs text-fraco">
+          Como seus dados ficam cifrados só neste aparelho (sem servidor), as notificações são geradas pelo próprio app: elas aparecem com o app aberto e desbloqueado, ou assim que você desbloquear depois do horário. Com o app fechado não há como o celular saber seus valores.
+        </p>
+        <Interruptor rotulo="Notificações do sistema" dica={permissao === 'denied' ? 'Bloqueadas no navegador: libere nas permissões do site.' : permissao === 'indisponivel' ? 'Não suportadas neste navegador; os alertas aparecem dentro do app.' : 'Mostra os avisos na central de notificações do celular/computador.'} marcado={n.ativas} aoMudar={(v) => void ativar(v)} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Interruptor rotulo="Resumo do dia" dica="Quanto ganhou, gastou e lucrou hoje." marcado={n.resumoDiario} aoMudar={(v) => salvar({ resumoDiario: v })} />
+          <Campo rotulo="Horário do resumo" type="time" value={n.horaResumo} onChange={(ev) => ev.target.value && salvar({ horaResumo: ev.target.value })} disabled={!n.resumoDiario} numerico />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <form className="flex items-end gap-2" onSubmit={(ev) => { ev.preventDefault(); salvar({ limiteGastoDia: limDia.trim() ? lerValor(limDia) : null }, 'Limite diário salvo.'); }}>
+            <CampoValor rotulo="Limite de gasto por dia (R$)" className="flex-1" value={limDia} onChange={(ev) => setLimDia(ev.target.value)} dica="Vazio = sem limite." />
+            <button type="submit" className="btn-secundario mb-5">Salvar</button>
+          </form>
+          <form className="flex items-end gap-2" onSubmit={(ev) => { ev.preventDefault(); salvar({ limiteGastoMes: limMes.trim() ? lerValor(limMes) : null }, 'Limite mensal salvo.'); }}>
+            <CampoValor rotulo="Limite de gasto por mês (R$)" className="flex-1" value={limMes} onChange={(ev) => setLimMes(ev.target.value)} dica="Vazio = sem limite." />
+            <button type="submit" className="btn-secundario mb-5">Salvar</button>
+          </form>
+        </div>
+        <Interruptor rotulo="Avisar quando estiver gastando muito" dica="Quando o gasto do dia passar do dobro da sua média dos últimos 30 dias." marcado={n.alertaAcimaMedia} aoMudar={(v) => salvar({ alertaAcimaMedia: v })} />
+        <Interruptor rotulo="Avisar quando estourar o teto de uma categoria" marcado={n.alertaTeto} aoMudar={(v) => salvar({ alertaTeto: v })} />
+        <Interruptor rotulo="Mostrar valores nas notificações" dica="Desligue se não quiser valores aparecendo na tela bloqueada do celular." marcado={n.mostrarValores} aoMudar={(v) => salvar({ mostrarValores: v })} />
+        <div>
+          <button type="button" className="btn-secundario" disabled={!n.ativas || permissao !== 'granted'} onClick={async () => { const ok = await notificar('Painel Financeiro', 'Notificações funcionando.', 'teste'); toast(ok ? 'Notificação de teste enviada.' : 'Não foi possível notificar.', ok ? 'sucesso' : 'alerta'); }}>
+            Testar notificação
+          </button>
+        </div>
+      </div>
+    </Secao>
   );
 }

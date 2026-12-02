@@ -7,10 +7,12 @@ import {
   alertasOperacao, atingiuMeta, burnRate30d, consolidarDias, custoDiretoFixoMedio, custoFixoDiario, equivalenciaEstimada,
   estourosDeTeto, faturaAbertaAtual, gastoDoMes, gastoPorCategoriaNoMes, limiteDisponivel, mesDe, paraEntradas,
   proximosVencimentos, resumoOperacao, runwayDias, saldoConsolidado, serieOperacao, type Alerta, type DiaCalculado,
-  type ResumoOperacao, type DiaEntrada, contasAtivasAntesDe, custoDeConsumo, disponivelParaDia, podeConsumir, previewDia,
+  type ResumoOperacao, type DiaEntrada, type ResumoCaixa, resumoCaixa, cruzouLimite, acimaDaMedia, serieCaixa, type Periodo,
+  primeiraDataCaixa, intervaloDoPeriodo, mediaGastoDiario, totalEstimadoBRL, efeitoNoSaldo, emAbertoPorBancoPagador, saldoAposFaturas, contasAtivasAntesDe, custoDeConsumo, disponivelParaDia, podeConsumir, previewDia,
 } from '@/lib/calc';
 import { excluirTransacao } from '@/domain/financeiro';
-import { dataLocal, diferencaDias } from '@/lib/calc/datas';
+import { dataLocal, diferencaDias, somarDias } from '@/lib/calc/datas';
+import { moeda } from '@/lib/format';
 import { DIAS_AVISO_BACKUP } from '@/lib/backup';
 
 export interface Globais {
@@ -253,4 +255,106 @@ export function consumoPorInsumo(e: Estado, operacaoId: string): { insumo: Insum
       return { insumo, quantidade: movs.reduce((s, m) => s + m.quantidade, 0), custo: custoDeConsumo(movs) };
     })
     .filter((x) => x.quantidade > 0);
+}
+
+/** Ganhos, gastos e lucro de um dia (visão de caixa unificada, BRL). */
+export function resumoDoDia(e: Estado, dia: DataISO): ResumoCaixa {
+  return resumoCaixa(e.transacoes, e.dias, dia, dia);
+}
+
+/**
+ * Mensagens de alerta disparadas por uma mutação: compara gasto antes × depois
+ * contra os limites configurados, tetos de categoria e a média dos últimos 30 dias.
+ */
+export function alertasDeGasto(antes: Estado, depois: Estado, hoje: DataISO): string[] {
+  const n = depois.config.notificacoes;
+  const out: string[] = [];
+  const mostrar = n?.mostrarValores ?? true;
+  const v = (x: number) => (mostrar ? ` (${moeda(x)})` : '');
+  const diaA = resumoCaixa(antes.transacoes, antes.dias, hoje, hoje).gastos;
+  const diaD = resumoCaixa(depois.transacoes, depois.dias, hoje, hoje).gastos;
+  if (diaD <= diaA) return out;
+  if (n && cruzouLimite(diaA, diaD, n.limiteGastoDia)) out.push(`Você passou do limite de gasto do dia${v(diaD)}.`);
+  const mes = mesDe(hoje);
+  const de = `${mes}-01`;
+  const mesA = resumoCaixa(antes.transacoes, antes.dias, de, hoje).gastos;
+  const mesD = resumoCaixa(depois.transacoes, depois.dias, de, hoje).gastos;
+  if (n && cruzouLimite(mesA, mesD, n.limiteGastoMes)) out.push(`Você passou do limite de gasto do mês${v(mesD)}.`);
+  if (n?.alertaAcimaMedia ?? true) {
+    const media = burnRate30d(antes.transacoes, somarDias(hoje, -1));
+    if (acimaDaMedia(diaD, media) && !acimaDaMedia(diaA, media)) out.push(`Gasto de hoje${v(diaD)} já passou do dobro da sua média diária${v(media)}.`);
+  }
+  if (n?.alertaTeto ?? true) {
+    const ga = gastoPorCategoriaNoMes(antes.transacoes, mes, 'pessoal');
+    const gd = gastoPorCategoriaNoMes(depois.transacoes, mes, 'pessoal');
+    const oa = gastoPorCategoriaNoMes(antes.transacoes, mes, 'operacional');
+    const od = gastoPorCategoriaNoMes(depois.transacoes, mes, 'operacional');
+    for (const c of depois.categorias) {
+      const [a, d] = c.escopo === 'pessoal' ? [ga, gd] : [oa, od];
+      if (cruzouLimite(a.get(c.id) ?? 0, d.get(c.id) ?? 0, c.tetoMensal)) out.push(`Teto de ${c.nome} estourado neste mês${v(d.get(c.id) ?? 0)}.`);
+    }
+  }
+  return out;
+}
+
+export interface VisaoInicio {
+  globais: Globais;
+  totalEstimado: number | null;
+  hoje: ResumoCaixa;
+  mediaGastoDia: number;
+  gastoMes: number;
+  periodo: { de: DataISO; ate: DataISO };
+  lucroPeriodo: ResumoCaixa;
+  lucroPeriodoUSDT: ResumoCaixa;
+  serie: ReturnType<typeof serieCaixa>;
+  anos: number[];
+  operacional: VisaoOperacional | null;
+  estouros: ReturnType<typeof estourosDeTeto>;
+  vencimentos: ReturnType<typeof proximosVencimentos>;
+  ultimas: Transacao[];
+}
+
+/** Painel inicial unificado (pessoal + operação). */
+export function visaoInicio(e: Estado, hoje: DataISO, periodo: Periodo): VisaoInicio {
+  const globais = visaoGlobais(e, hoje);
+  const inicio = primeiraDataCaixa(e.transacoes, e.dias);
+  const intervalo = intervaloDoPeriodo(periodo, hoje, inicio);
+  const anoAtual = Number(hoje.slice(0, 4));
+  const anoIni = inicio ? Number(inicio.slice(0, 4)) : anoAtual;
+  const temOperacao = operacoesReais(e).some((o) => e.dias.some((d) => d.operacaoId === o.id));
+  return {
+    globais,
+    totalEstimado: totalEstimadoBRL(globais.saldoBRL, globais.saldoUSDT, e.config.cotacaoUsdt),
+    hoje: resumoCaixa(e.transacoes, e.dias, hoje, hoje),
+    mediaGastoDia: mediaGastoDiario(e.transacoes, e.dias, hoje, 30),
+    gastoMes: resumoCaixa(e.transacoes, e.dias, `${mesDe(hoje)}-01`, hoje).gastos,
+    periodo: intervalo,
+    lucroPeriodo: resumoCaixa(e.transacoes, e.dias, intervalo.de, intervalo.ate),
+    lucroPeriodoUSDT: resumoCaixa(e.transacoes, [], intervalo.de, intervalo.ate, 'USDT'),
+    serie: serieCaixa(e.transacoes, e.dias, intervalo.de, intervalo.ate),
+    anos: Array.from({ length: anoAtual - Math.min(anoIni, anoAtual) + 1 }, (_, i) => anoAtual - i),
+    operacional: temOperacao ? visaoOperacional(e, hoje) : null,
+    estouros: [...estourosDoEscopo(e, hoje, 'pessoal'), ...estourosDoEscopo(e, hoje, 'operacional')],
+    vencimentos: proximosVencimentos(e.assinaturas, e.faturas, new Map(e.cartoes.map((c) => [c.id, c.nome])), hoje, 30),
+    ultimas: transacoesRecentes(e.transacoes, null, 8),
+  };
+}
+
+/** Transações de uma conta (mais recentes primeiro) para a lista expansível de Bancos. */
+export function transacoesDaConta(e: Estado, contaId: string): Transacao[] {
+  return [...e.transacoes]
+    .filter((t) => t.contaId === contaId || t.contaDestinoId === contaId)
+    .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
+}
+
+/** Efeito com sinal da transação nesta conta (para exibição). */
+export function valorNaConta(t: Transacao, contaId: string): number {
+  return efeitoNoSaldo(t, contaId);
+}
+
+/** Saldo do banco, faturas em aberto dos cartões que ele paga e o que sobra. */
+export function visaoBancoComFaturas(e: Estado, contaId: string): { emAberto: number; sobra: number } {
+  const c = e.contas.find((x) => x.id === contaId);
+  const emAberto = emAbertoPorBancoPagador(e.cartoes, e.faturas, contaId);
+  return { emAberto, sobra: saldoAposFaturas(c?.saldoAtual ?? 0, emAberto) };
 }

@@ -4,7 +4,7 @@ import { excluirTransacao } from '@/domain/financeiro';
 import { filtrarTransacoes } from '@/lib/calc/relatorio';
 import { mesDe, somarMeses, dataNoMes, diasNoMes } from '@/lib/calc/datas';
 import { data, mesAno } from '@/lib/format';
-import { executar, useEscopo, useEstado } from '@/store/app';
+import { executar, useEstado } from '@/store/app';
 import { hojeISO } from '@/store/ctx';
 import { mapaPorId, rotuloOrigem, valorAssinado } from '@/store/visoes';
 import { Pagina } from '@/components/ui/Pagina';
@@ -20,8 +20,7 @@ import { ROTULO_TIPO } from '@/lib/rotulos';
 
 export default function Lancamentos() {
   const e = useEstado();
-  const escopoAtual = useEscopo();
-  const [escopo, setEscopo] = useState<Escopo | 'todos'>(escopoAtual);
+  const [escopo, setEscopo] = useState<Escopo | 'todos'>('todos');
   const [mes, setMes] = useState(mesDe(hojeISO()));
   const meses = useMemo(() => Array.from({ length: 18 }, (_, i) => somarMeses(mesDe(hojeISO()), -i)), []);
   const contas = mapaPorId(e.contas);
@@ -56,16 +55,16 @@ export default function Lancamentos() {
 
   return (
     <Pagina titulo="Lançamentos" acoes={<button type="button" className="btn-primario" onClick={() => abrirLancamento()}>Novo</button>}>
-      <Filtros resumo={`${mesAno(mes)} · ${escopo === 'todos' ? 'todos' : escopo}`}>
+      <Filtros resumo={`${mesAno(mes)} · ${escopo === 'todos' ? 'todos' : escopo === 'pessoal' ? 'pessoal' : 'operação'}`}>
         <Selecao rotulo="Mês" value={mes} onChange={(ev) => setMes(ev.target.value)}>
           {meses.map((m) => (
             <option key={m} value={m}>{mesAno(m)}</option>
           ))}
         </Selecao>
-        <Selecao rotulo="Escopo" value={escopo} onChange={(ev) => setEscopo(ev.target.value as Escopo | 'todos')}>
-          <option value="pessoal">Pessoal</option>
-          <option value="operacional">Operacional</option>
+        <Selecao rotulo="Grupo" value={escopo} onChange={(ev) => setEscopo(ev.target.value as Escopo | 'todos')}>
           <option value="todos">Todos</option>
+          <option value="pessoal">Pessoal</option>
+          <option value="operacional">Operação</option>
         </Selecao>
       </Filtros>
 

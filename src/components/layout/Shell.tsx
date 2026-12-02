@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useApp, useEstado, trocarEscopo } from '@/store/app';
+import { useApp, useEstado } from '@/store/app';
+import { useResumoDiario } from '@/hooks/useResumoDiario';
 import { hojeISO } from '@/store/ctx';
 import { diasDesdeBackup, precisaAvisoBackup } from '@/store/visoes';
 import { LancamentoRapido } from '@/components/Lancamento';
 import { abrirLancamento } from '@/store/lancamento';
 import { Icone } from '@/components/ui/Icone';
 import { NAV_INFERIOR, NAV_PRINCIPAL, NAV_SECUNDARIA, type ItemNav } from './navegacao';
-import { SeletorEscopo } from './SeletorEscopo';
 
 function LinkLateral({ item }: { item: ItemNav }) {
   return (
@@ -77,7 +77,7 @@ function AvisosRotina() {
   );
 }
 
-/** Atalhos de teclado (desktop): N novo lançamento, 1/2 escopo, L bloquear, / ajuda via título. */
+/** Atalhos de teclado (desktop): N gasto, R ganho (receita), L bloquear, G início. */
 function useAtalhos() {
   const navegar = useNavigate();
   const bloquear = useApp((s) => s.bloquear);
@@ -89,10 +89,11 @@ function useAtalhos() {
       const k = ev.key.toLowerCase();
       if (k === 'n') {
         ev.preventDefault();
-        abrirLancamento();
-      } else if (k === '1') trocarEscopo('pessoal');
-      else if (k === '2') trocarEscopo('operacional');
-      else if (k === 'l') void bloquear();
+        abrirLancamento({ tipo: 'despesa' });
+      } else if (k === 'r') {
+        ev.preventDefault();
+        abrirLancamento({ tipo: 'receita' });
+      } else if (k === 'l') void bloquear();
       else if (k === 'g') navegar('/');
     };
     window.addEventListener('keydown', h);
@@ -106,6 +107,7 @@ export function Shell() {
   const perfil = useEstado().perfil;
   const local = useLocation();
   useAtalhos();
+  useResumoDiario();
 
   useEffect(() => {
     document.getElementById('conteudo')?.focus({ preventScroll: true });
@@ -136,7 +138,7 @@ export function Shell() {
           ))}
         </nav>
         <p className="border-t border-borda px-4 py-2 text-[11px] text-fraco">
-          Atalhos: <kbd>N</kbd> lançar · <kbd>1</kbd>/<kbd>2</kbd> escopo · <kbd>L</kbd> bloquear
+          Atalhos: <kbd>N</kbd> gasto · <kbd>R</kbd> ganho · <kbd>L</kbd> bloquear
         </p>
       </aside>
 
@@ -146,16 +148,17 @@ export function Shell() {
           style={{ borderBottomColor: 'var(--acento)' }}
         >
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 lg:px-8">
-            <SeletorEscopo />
+            <Link to="/" className="flex min-h-toque min-w-0 items-center gap-2 font-semibold lg:invisible">
+              <span aria-hidden className="text-xl">{perfil.avatarEmoji}</span>
+              <span className="truncate">{perfil.apelido || perfil.nome || 'Painel'}</span>
+            </Link>
             <div className="flex items-center gap-1">
               <StatusGravacao />
-              <button
-                type="button"
-                className="btn-fantasma hidden px-3 lg:inline-flex"
-                onClick={() => abrirLancamento()}
-                aria-keyshortcuts="N"
-              >
-                <Icone nome="adicionar" tamanho={18} /> Lançar
+              <button type="button" className="btn-fantasma hidden px-3 lg:inline-flex" onClick={() => abrirLancamento({ tipo: 'despesa' })} aria-keyshortcuts="N">
+                <span aria-hidden className="text-lg leading-none">−</span> Gasto
+              </button>
+              <button type="button" className="btn-fantasma hidden px-3 lg:inline-flex" onClick={() => abrirLancamento({ tipo: 'receita' })} aria-keyshortcuts="R">
+                <span aria-hidden className="text-lg leading-none">+</span> Ganho
               </button>
               <button type="button" className="btn-fantasma px-2" onClick={() => void bloquear()} aria-label="Bloquear agora" title="Bloquear (L)">
                 <Icone nome="cadeado" />

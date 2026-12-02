@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 export default {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  content: ['./index.html', './src/**/*.{ts,tsx}', '!./src/**/*.test.ts'],
   darkMode: ['class', '[data-tema="escuro"]'],
   theme: {
     screens: { sm: '641px', lg: '1025px', xl: '1440px' },

@@ -43,7 +43,7 @@ export default function Assinaturas() {
           ordemInicial={{ chave: 'nome' }}
           colunas={[
             { chave: 'nome', titulo: 'Nome', render: (a) => <span className="flex items-center gap-2">{a.nome}{!a.ativa && <Selo>Pausada</Selo>}</span>, ordenar: (a) => a.nome },
-            { chave: 'escopo', titulo: 'Escopo', render: (a) => (a.escopo === 'pessoal' ? 'Pessoal' : 'Operacional'), ordenar: (a) => a.escopo, classe: 'w-[120px]' },
+            { chave: 'escopo', titulo: 'Grupo', render: (a) => (a.escopo === 'pessoal' ? 'Pessoal' : 'Operação'), ordenar: (a) => a.escopo, classe: 'w-[120px]' },
             { chave: 'origem', titulo: 'Pago com', render: origemNome, ordenar: origemNome },
             { chave: 'prox', titulo: 'Próximo', render: (a) => (a.ativa ? <span className="num">{data(proximoVencimentoAssinatura(a, hoje))}</span> : '—'), ordenar: (a) => proximoVencimentoAssinatura(a, hoje), classe: 'w-[120px]' },
             { chave: 'valor', titulo: 'Valor', render: (a) => <Valor v={a.valor} modo="neutro" />, ordenar: (a) => a.valor, direita: true, classe: 'w-[130px]' },
@@ -102,7 +102,7 @@ function DialogoAssinatura({ assinatura, aoFechar }: { assinatura?: Assinatura; 
           <CampoValor rotulo="Valor mensal (BRL)" value={valor} onChange={(ev) => setValor(ev.target.value)} />
           <Campo rotulo="Dia do vencimento" type="number" inputMode="numeric" min={1} max={31} value={dia} onChange={(ev) => setDia(ev.target.value)} numerico />
         </div>
-        <Opcoes rotulo="Escopo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operacional' }]} />
+        <Opcoes rotulo="Grupo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operação' }]} />
         <Selecao rotulo="Categoria" value={catValida} onChange={(ev) => setCategoriaId(ev.target.value)}>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.icone} {c.nome}</option>)}
         </Selecao>

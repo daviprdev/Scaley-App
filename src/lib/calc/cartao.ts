@@ -86,3 +86,13 @@ export function faturaAbertaAtual(cartaoId: string, faturas: readonly Fatura[]):
       .sort((a, b) => a.ciclo.localeCompare(b.ciclo))[0] ?? null
   );
 }
+
+/** Σ valor em aberto das faturas dos cartões que esta conta paga. */
+export function emAbertoPorBancoPagador(
+  cartoes: readonly Pick<Cartao, 'id' | 'bancoPagadorId'>[],
+  faturas: readonly Fatura[],
+  contaId: string,
+): number {
+  const ids = new Set(cartoes.filter((c) => c.bancoPagadorId === contaId).map((c) => c.id));
+  return somar(faturas.filter((f) => ids.has(f.cartaoId)).map(valorEmAberto));
+}

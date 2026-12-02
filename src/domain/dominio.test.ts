@@ -3,7 +3,7 @@ import type { Estado } from '@/types/domain';
 import { validarEsquema } from '@/lib/schema/estado';
 import {
   ajustarEstoque, ajustarSaldo, comprarInsumo, criarAssinatura, criarCartao, criarCategoria, criarConta, criarOperacao,
-  definirAssinaturaAtiva, definirDiaFechado, editarTransacao, ErroDominio, estadoInicial, excluirCategoria, excluirDia,
+  definirAssinaturaAtiva, definirDiaFechado, editarTransacao, estadoInicial, excluirCategoria, excluirDia,
   excluirTransacao, executarRotinas, fecharFatura, lancar, mesclarEstados, pagarFatura, salvarDia, transferir,
   verificarIntegridade, type Ctx,
 } from './index';
@@ -49,9 +49,9 @@ describe('banco', () => {
     expect(conta(r2.estado, brl).saldoAtual).toBe(900.3);
     expect(conta(excluirTransacao(r2.estado, r1.transacao.id), brl).saldoAtual).toBe(1000.2);
   });
-  it('receita só no operacional e valor > 0', () => {
+  it('receita vale nos dois grupos (uso unificado no CPF) e valor > 0', () => {
     const { e, c, brl } = base();
-    expect(() => lancar(e, { escopo: 'pessoal', tipo: 'receita', valor: 1, data: c.hoje, origem: 'banco', contaId: brl, descricao: '' }, c)).toThrow(ErroDominio);
+    expect(conta(lancar(e, { escopo: 'pessoal', tipo: 'receita', valor: 1, data: c.hoje, origem: 'banco', contaId: brl, descricao: '' }, c).estado, brl).saldoAtual).toBe(1001);
     expect(() => lancar(e, { escopo: 'pessoal', tipo: 'despesa', valor: 0, data: c.hoje, origem: 'banco', contaId: brl, descricao: '' }, c)).toThrow(/maior que zero/);
     expect(() => lancar(e, { escopo: 'pessoal', tipo: 'despesa', valor: 1, data: c.hoje, origem: 'banco', descricao: '' }, c)).toThrow(/banco ou cartão/);
   });
@@ -241,5 +241,34 @@ describe('backup', () => {
     expect(validarEsquema({ ...bruto, hack: 1 }).ok).toBe(false);
     expect(validarEsquema({ ...bruto, contas: 'x' }).ok).toBe(false);
     expect(validarEsquema(bruto).ok).toBe(true);
+  });
+});
+
+import { importarExtrato } from './extrato';
+
+describe('importação de extrato', () => {
+  const linhas = [
+    { linha: { data: '2026-03-10', valor: -100, descricao: 'Mercado', idExterno: 'a1' } },
+    { linha: { data: '2026-03-11', valor: 250, descricao: 'Pix' } },
+  ];
+  it('lança ganhos e gastos e não duplica ao importar de novo', () => {
+    const { e, c, brl } = base();
+    const r = importarExtrato(e, { destino: { tipo: 'banco', id: brl }, linhas, manterSaldo: false }, c);
+    expect(r).toMatchObject({ importadas: 2, duplicadas: 0 });
+    expect(conta(r.estado, brl).saldoAtual).toBe(1150);
+    expect(r.estado.transacoes.filter((t) => t.importId).map((t) => t.tipo).sort()).toEqual(['despesa', 'receita']);
+    const de = importarExtrato(r.estado, { destino: { tipo: 'banco', id: brl }, linhas, manterSaldo: false }, c);
+    expect(de).toMatchObject({ importadas: 0, duplicadas: 2 });
+  });
+  it('manter saldo corrige o saldo inicial; cartão ignora créditos; categoria define o grupo', () => {
+    const { e, c, brl, cartao } = base();
+    const cat = catId(e, 'Proxy', 'operacional');
+    const r = importarExtrato(e, { destino: { tipo: 'banco', id: brl }, linhas: [{ ...linhas[0]!, categoriaId: cat }, linhas[1]!], manterSaldo: true }, c);
+    expect(conta(r.estado, brl).saldoAtual).toBe(1000);
+    expect(r.estado.transacoes.find((t) => t.categoriaId === cat)?.escopo).toBe('operacional');
+    const k = importarExtrato(e, { destino: { tipo: 'cartao', id: cartao }, linhas, manterSaldo: false }, c);
+    expect(k).toMatchObject({ importadas: 1, ignoradas: 1 });
+    expect(k.estado.faturas[0]?.total).toBe(100);
+    expect(() => importarExtrato(e, { destino: { tipo: 'banco', id: brl }, linhas: [], manterSaldo: false }, c)).toThrow();
   });
 });

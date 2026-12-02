@@ -4,6 +4,7 @@ import type { EntradasSimulacao, Simulacao } from '@/types/domain';
 import { excluirSimulacao, salvarSimulacao } from '@/domain/operacoes';
 import { simular, validarEntradas, type ResultadoSimulacao } from '@/lib/calc/simulador';
 import { arred2 } from '@/lib/calc/dinheiro';
+import { calculadoraRoi } from '@/lib/calc/calculadora';
 import { data, eixo, lerValor, moeda, numero, paraCampo, pct } from '@/lib/format';
 import { executar, useEstado } from '@/store/app';
 import { hojeISO } from '@/store/ctx';
@@ -66,7 +67,11 @@ export default function Simulador() {
   };
 
   return (
-    <Pagina titulo="Simulador" subtitulo="Nada é salvo até você nomear e salvar o cenário. Sem reposição: a base decai pelo churn.">
+    <Pagina titulo="Calculadora de ROI" subtitulo="Calculadora rápida e simulação de operação. Nada é salvo até você salvar um cenário.">
+      <CalculadoraSimples />
+
+      <h2 className="mb-1 mt-8 text-lg font-bold">Simulação de operação</h2>
+      <p className="mb-3 text-sm text-fraco">Projeção dia a dia sem reposição: a base de contas decai pelo churn.</p>
       <div className="cartao p-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <CampoValor rotulo="Contas iniciais" value={t.contasIniciais} onChange={set('contasIniciais')} placeholder="0" />
@@ -185,6 +190,38 @@ function ColunaCenario({ c }: { c: { nome: string; entradas: EntradasSimulacao; 
       <dl className="divide-y divide-borda text-sm">
         {linhas.map(([k, v]) => <div key={k} className="flex justify-between gap-2 py-1"><dt className="text-fraco">{k}</dt><dd className="text-right">{v}</dd></div>)}
       </dl>
+    </section>
+  );
+}
+
+/** Calculadora direta: quanto investi, quanto voltou (e em quantos dias). */
+function CalculadoraSimples() {
+  const [investido, setInvestido] = useState('');
+  const [retorno, setRetorno] = useState('');
+  const [dias, setDias] = useState('');
+  const inv = lerValor(investido);
+  const ret = lerValor(retorno);
+  const d = dias.trim() ? Number(dias) : null;
+  const valido = inv >= 0 && ret >= 0 && Number.isFinite(inv) && Number.isFinite(ret) && (d === null || (Number.isInteger(d) && d > 0));
+  const r = valido ? calculadoraRoi(inv, ret, d) : null;
+  return (
+    <section className="cartao p-4" aria-label="Calculadora simples de ROI">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <CampoValor rotulo="Quanto investi (R$)" value={investido} onChange={(ev) => setInvestido(ev.target.value)} />
+        <CampoValor rotulo="Quanto voltou (R$)" value={retorno} onChange={(ev) => setRetorno(ev.target.value)} />
+        <Campo rotulo="Em quantos dias (opcional)" type="number" inputMode="numeric" min={1} value={dias} onChange={(ev) => setDias(ev.target.value)} numerico />
+      </div>
+      {r && investido.trim() && retorno.trim() ? (
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm lg:grid-cols-5" aria-live="polite">
+          <div><dt className="text-xs text-fraco">Lucro</dt><dd className="text-lg font-semibold"><Valor v={r.lucro} modo="sinal" /></dd></div>
+          <div><dt className="text-xs text-fraco">ROI</dt><dd className={`num text-lg font-semibold ${r.roi !== null && r.roi < 0 ? 'text-neg' : ''}`}>{pct(r.roi)}</dd></div>
+          <div><dt className="text-xs text-fraco">Multiplicador</dt><dd className="num text-lg font-semibold">{r.multiplicador === null ? '—' : `${numero(r.multiplicador, 2)}×`}</dd></div>
+          <div><dt className="text-xs text-fraco">Retorno por dia</dt><dd className="text-lg font-semibold"><Valor v={r.retornoPorDia} modo="neutro" /></dd></div>
+          <div><dt className="text-xs text-fraco">Payback</dt><dd className="num text-lg font-semibold">{r.paybackDias === null ? '—' : `${r.paybackDias} dias`}</dd></div>
+        </dl>
+      ) : (
+        <p className="mt-3 text-sm text-fraco">ROI = (retorno − investido) ÷ investido. Preencha os dois valores.</p>
+      )}
     </section>
   );
 }

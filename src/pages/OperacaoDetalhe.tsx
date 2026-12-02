@@ -174,8 +174,10 @@ function DialogoDia({ operacaoId, dia, aoFechar }: { operacaoId: string; dia?: D
   const [receita, setReceita] = useState(paraCampo(dia?.receita));
   const [custo, setCusto] = useState(paraCampo(dia?.custoDireto));
   const [obs, setObs] = useState(dia?.observacao ?? '');
-  const [contaRec, setContaRec] = useState(vinc('diaReceita'));
-  const [contaCusto, setContaCusto] = useState(vinc('diaCusto'));
+  // Dia novo já sugere a primeira conta BRL: assim o dinheiro entra/sai do banco e o painel conta uma vez só.
+  const contaPadrao = dia ? '' : (e.contas.find((c) => c.ativa && c.moeda === 'BRL')?.id ?? '');
+  const [contaRec, setContaRec] = useState(dia ? vinc('diaReceita') : contaPadrao);
+  const [contaCusto, setContaCusto] = useState(dia ? vinc('diaCusto') : contaPadrao);
   const [consumos, setConsumos] = useState<Record<string, string>>(() => {
     const m: Record<string, string> = {};
     if (dia) for (const mv of e.movimentos.filter((x) => x.diaOperacaoId === dia.id && x.tipo === 'consumo')) m[mv.insumoId] = paraCampo(mv.quantidade);

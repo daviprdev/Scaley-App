@@ -30,7 +30,6 @@ export function verificarIntegridade(e: Estado): string[] {
   for (const t of e.transacoes) {
     const r = `transação ${t.id}`;
     if (t.tipo !== 'ajuste' && !(t.valor > 0)) erros.push(`${r}: valor deve ser > 0`);
-    if (t.tipo === 'receita' && t.escopo !== 'operacional') erros.push(`${r}: receita fora do escopo operacional`);
     if (t.origem === 'banco') {
       if (!t.contaId || !contas.has(t.contaId)) erros.push(`${r}: conta inexistente`);
       else if (moedaConta.get(t.contaId) !== t.moeda) erros.push(`${r}: moeda diferente da conta`);

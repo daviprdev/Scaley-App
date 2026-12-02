@@ -22,6 +22,24 @@ export interface Config {
   /** Preferências de lançamento rápido (para reduzir toques). */
   ultimaOrigem?: { tipo: 'banco' | 'cartao'; id: string };
   ultimaCategoria?: Partial<Record<Escopo, string>>;
+  notificacoes?: ConfigNotificacoes;
+}
+
+/**
+ * Notificações locais. Sem servidor e com os dados cifrados, elas só disparam
+ * com o app aberto e desbloqueado (ou logo ao desbloquear).
+ */
+export interface ConfigNotificacoes {
+  ativas: boolean;
+  resumoDiario: boolean;
+  /** 'HH:MM' */
+  horaResumo: string;
+  limiteGastoDia: number | null;
+  limiteGastoMes: number | null;
+  alertaTeto: boolean;
+  alertaAcimaMedia: boolean;
+  mostrarValores: boolean;
+  ultimoResumo: DataISO | null;
 }
 
 export interface Perfil {
@@ -108,6 +126,8 @@ export interface Transacao {
   diaOperacaoId?: string;
   assinaturaId?: string;
   vinculo?: VinculoTransacao;
+  /** Chave da linha de extrato importada (evita importar duas vezes). */
+  importId?: string;
   descricao: string;
   criadoEm: string;
 }

@@ -5,6 +5,8 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDesktop } from '@/hooks/useMedia';
 import { Icone, type NomeIcone } from './Icone';
+import { MenuAcoes } from './MenuAcoes';
+import { Modal } from './Modal';
 
 export interface Coluna<T> {
   chave: string;
@@ -53,7 +55,7 @@ export function Lista<T>({ rotulo, itens, chave, colunas, cartao, acoes = [], or
 
   if (desktop) {
     return (
-      <div className="cartao min-w-0 overflow-hidden">
+      <div className="cartao min-w-0">
         <table className="w-full table-fixed border-collapse text-sm">
           <caption className="sr-only">{rotulo}</caption>
           <thead>
@@ -83,7 +85,7 @@ export function Lista<T>({ rotulo, itens, chave, colunas, cartao, acoes = [], or
                 );
               })}
               {acoes.length > 0 && (
-                <th scope="col" className="w-[112px] px-3 py-2 text-right font-medium">
+                <th scope="col" className={`${acoes.length > 2 ? 'w-[108px]' : acoes.length === 2 ? 'w-[108px]' : 'w-[64px]'} px-3 py-2 text-right font-medium`}>
                   <span className="sr-only">Ações</span>
                 </th>
               )}
@@ -103,22 +105,7 @@ export function Lista<T>({ rotulo, itens, chave, colunas, cartao, acoes = [], or
                 ))}
                 {acoes.length > 0 && (
                   <td className="px-1 py-1 text-right" onClick={(ev) => ev.stopPropagation()}>
-                    <div className="flex justify-end">
-                      {acoes
-                        .filter((a) => !a.oculta?.(t))
-                        .map((a) => (
-                          <button
-                            key={a.rotulo}
-                            type="button"
-                            className={`btn-fantasma px-2 ${a.perigo ? 'text-neg' : ''}`}
-                            onClick={() => a.aoClicar(t)}
-                            aria-label={a.rotulo}
-                            title={a.rotulo}
-                          >
-                            <Icone nome={a.icone} tamanho={18} />
-                          </button>
-                        ))}
-                    </div>
+                    <AcoesLinha acoes={acoes.filter((a) => !a.oculta?.(t))} item={t} />
                   </td>
                 )}
               </tr>
@@ -142,10 +129,37 @@ export function Lista<T>({ rotulo, itens, chave, colunas, cartao, acoes = [], or
   );
 }
 
+/** Até 2 ações: ícones lado a lado com espaço. Mais que isso: a 1ª visível + menu com as demais (rotuladas). */
+function AcoesLinha<T>({ acoes, item }: { acoes: Acao<T>[]; item: T }) {
+  const visiveis = acoes.length <= 2 ? acoes : acoes.slice(0, 1);
+  const resto = acoes.length <= 2 ? [] : acoes.slice(1);
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {visiveis.map((a) => (
+        <button
+          key={a.rotulo}
+          type="button"
+          className={`btn-fantasma px-2 ${a.perigo ? 'text-neg' : ''}`}
+          onClick={() => a.aoClicar(item)}
+          aria-label={a.rotulo}
+          title={a.rotulo}
+        >
+          <Icone nome={a.icone} tamanho={18} />
+        </button>
+      ))}
+      {resto.length > 0 && <MenuAcoes itens={resto.map((a) => ({ rotulo: a.rotulo, icone: a.icone, perigo: a.perigo, aoClicar: () => a.aoClicar(item) }))} />}
+    </div>
+  );
+}
+
 const LARGURA_ACAO = 72;
 
-function LinhaDeslizante<T>({ acoes, item, children, aoAbrir }: { acoes: Acao<T>[]; item: T; children: ReactNode; aoAbrir?: (t: T) => void }) {
+function LinhaDeslizante<T>({ acoes: todas, item, children, aoAbrir }: { acoes: Acao<T>[]; item: T; children: ReactNode; aoAbrir?: (t: T) => void }) {
   const [aberto, setAberto] = useState(false);
+  const [menu, setMenu] = useState(false);
+  // No máximo 3 botões cabem no deslize; o resto vai para "Mais".
+  const excedentes = todas.length > 3 ? todas.slice(2) : [];
+  const acoes: Acao<T>[] = excedentes.length ? [...todas.slice(0, 2), { rotulo: 'Mais', icone: 'mais', aoClicar: () => setMenu(true) }] : todas;
   const [dx, setDx] = useState(0);
   const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
   const total = acoes.length * LARGURA_ACAO;
@@ -226,6 +240,26 @@ function LinhaDeslizante<T>({ acoes, item, children, aoAbrir }: { acoes: Acao<T>
           </button>
         )}
       </div>
+      {menu && (
+        <Modal aberto aoFechar={() => setMenu(false)} titulo="Ações">
+          <ul className="flex flex-col gap-1">
+            {excedentes.map((a) => (
+              <li key={a.rotulo}>
+                <button
+                  type="button"
+                  className={`flex min-h-[48px] w-full items-center gap-3 rounded-raio px-3 text-left hover:bg-surface2 ${a.perigo ? 'text-neg' : ''}`}
+                  onClick={() => {
+                    setMenu(false);
+                    a.aoClicar(item);
+                  }}
+                >
+                  <Icone nome={a.icone} /> {a.rotulo}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
     </div>
   );
 }

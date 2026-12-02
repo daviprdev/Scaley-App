@@ -9,3 +9,4 @@ export * from './config';
 export * from './integridade';
 export * from './backup';
 export * from './seed';
+export * from './extrato';

@@ -34,7 +34,7 @@ export default function Categorias() {
   return (
     <Pagina titulo="Categorias" acoes={<button type="button" className="btn-primario" onClick={() => setEditar('nova')}><Icone nome="adicionar" tamanho={18} /> Nova</button>}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <Opcoes rotulo="Escopo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operacional' }]} />
+        <Opcoes rotulo="Grupo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operação' }]} />
         <label className="flex min-h-toque items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={verArquivadas} onChange={(ev) => setVerArquivadas(ev.target.checked)} /> Mostrar arquivadas</label>
       </div>
       <Lista
@@ -94,7 +94,7 @@ function DialogoCategoria({ categoria, escopo, aoFechar }: { categoria?: Categor
     <Modal aberto aoFechar={aoFechar} titulo={categoria ? `Editar ${categoria.nome}` : 'Nova categoria'} rodape={<><button type="button" className="btn-secundario" onClick={aoFechar}>Cancelar</button><button type="submit" form="f-cat" className="btn-primario">Salvar</button></>}>
       <form id="f-cat" onSubmit={salvar} className="flex flex-col gap-4">
         <Campo rotulo="Nome" value={nome} onChange={(ev) => setNome(ev.target.value)} autoFocus required maxLength={60} />
-        <Opcoes rotulo="Escopo" valor={esc} aoMudar={setEsc} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operacional' }]} />
+        <Opcoes rotulo="Grupo" valor={esc} aoMudar={setEsc} opcoes={[{ valor: 'pessoal', rotulo: 'Pessoal' }, { valor: 'operacional', rotulo: 'Operação' }]} />
         <Opcoes rotulo="Tipo" valor={tipo} aoMudar={setTipo} opcoes={[{ valor: 'fixo', rotulo: 'Fixo' }, { valor: 'variavel', rotulo: 'Variável' }]} />
         <fieldset><legend className="rotulo">Ícone</legend>
           <div className="flex flex-wrap gap-1">

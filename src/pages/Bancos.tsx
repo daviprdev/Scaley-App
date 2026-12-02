@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { ContaBancaria, Moeda, TipoConta } from '@/types/domain';
 import { ajustarSaldo, criarConta, definirContaAtiva, editarConta, moverConta, transferir } from '@/domain/financeiro';
 import { equivalenciaEstimada, saldoConsolidado } from '@/lib/calc/contas';
 import { data, lerValor, moeda, numero, paraCampo } from '@/lib/format';
 import { F } from '@/lib/formulas';
+import { ROTULO_TIPO } from '@/lib/rotulos';
 import { executar, useEscopo, useEstado } from '@/store/app';
+import { abrirLancamento } from '@/store/lancamento';
+import { mapaPorId, transacoesDaConta, valorNaConta, visaoBancoComFaturas } from '@/store/visoes';
+import { MenuAcoes } from '@/components/ui/MenuAcoes';
 import { hojeISO } from '@/store/ctx';
 import { Pagina, Secao } from '@/components/ui/Pagina';
 import { Modal } from '@/components/ui/Modal';
 import { Campo, CampoValor, Selecao } from '@/components/ui/Campo';
-import { Lista } from '@/components/ui/Lista';
 import { Valor } from '@/components/ui/Valor';
 import { Vazio } from '@/components/ui/Vazio';
 import { Explicacao } from '@/components/ui/Metrica';
@@ -59,74 +63,20 @@ export default function Bancos() {
         {m === 'USDT' && (
           <p className="mb-2 text-xs text-fraco">
             Cotação manual: <span className="num">{e.config.cotacaoUsdt > 0 ? numero(e.config.cotacaoUsdt, 2) : 'não definida'}</span>
-            {equiv !== null && (
-              <> · total ≈ <span className="num">{moeda(equiv)}</span> (estimativa, não somada ao BRL)</>
-            )}
+            {equiv !== null && <> · total ≈ <span className="num">{moeda(equiv)}</span> (estimativa)</>}
           </p>
         )}
-        <Lista
-          rotulo={`Contas ${m}`}
-          itens={lista}
-          chave={(c) => c.id}
-          colunas={[
-            { chave: 'nome', titulo: 'Conta', render: (c) => <span className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.cor }} aria-hidden />{c.nome}</span>, ordenar: (c) => c.nome },
-            { chave: 'tipo', titulo: 'Tipo', render: (c) => TIPOS[c.tipo], ordenar: (c) => c.tipo, classe: 'w-[140px]' },
-            {
-              chave: 'saldo',
-              titulo: 'Saldo',
-              direita: true,
-              classe: 'w-[200px]',
-              ordenar: (c) => c.saldoAtual,
-              render: (c) => (
-                <span className="flex flex-col items-end">
-                  <Valor v={c.saldoAtual} m={c.moeda} />
-                  {c.moeda === 'USDT' && equivalenciaEstimada(c.saldoAtual, e.config.cotacaoUsdt) !== null && (
-                    <span className="text-xs text-fraco">≈ <span className="num">{moeda(equivalenciaEstimada(c.saldoAtual, e.config.cotacaoUsdt)!)}</span></span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              chave: 'ordem',
-              titulo: 'Ordem',
-              classe: 'w-[100px]',
-              render: (c) => (
-                <span className="flex">
-                  <button type="button" className="btn-fantasma px-2" aria-label={`Subir ${c.nome}`} onClick={(ev) => (ev.stopPropagation(), executar((est) => moverConta(est, c.id, -1)))}>
-                    <Icone nome="setaCima" tamanho={16} />
-                  </button>
-                  <button type="button" className="btn-fantasma px-2" aria-label={`Descer ${c.nome}`} onClick={(ev) => (ev.stopPropagation(), executar((est) => moverConta(est, c.id, 1)))}>
-                    <Icone nome="setaBaixo" tamanho={16} />
-                  </button>
-                </span>
-              ),
-            },
-          ]}
-          cartao={(c) => (
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.cor }} aria-hidden />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{c.nome}</span>
-                  <span className="text-xs text-fraco">{TIPOS[c.tipo]}</span>
-                </span>
-              </span>
-              <span className="flex flex-col items-end">
-                <Valor v={c.saldoAtual} m={c.moeda} className="font-semibold" />
-                {c.moeda === 'USDT' && equivalenciaEstimada(c.saldoAtual, e.config.cotacaoUsdt) !== null && (
-                  <span className="text-xs text-fraco">≈ <span className="num">{moeda(equivalenciaEstimada(c.saldoAtual, e.config.cotacaoUsdt)!)}</span> est.</span>
-                )}
-              </span>
-            </div>
-          )}
-          acoes={[
-            { rotulo: 'Editar', icone: 'editar', aoClicar: (c) => setDlg({ tipo: 'conta', conta: c }) },
-            { rotulo: 'Ajustar', icone: 'ajuste', aoClicar: (c) => setDlg({ tipo: 'ajuste', conta: c }) },
-            { rotulo: 'Transferir', icone: 'transferir', aoClicar: (c) => setDlg({ tipo: 'transferir', origem: c }) },
-            { rotulo: 'Histórico de ajustes', icone: 'lista', aoClicar: (c) => setDlg({ tipo: 'historico', conta: c }) },
-            { rotulo: 'Arquivar', icone: 'arquivo', perigo: true, aoClicar: (c) => void arquivar(c) },
-          ]}
-        />
+        <ul className="flex flex-col gap-3">
+          {lista.map((c, i) => (
+            <CartaoBanco
+              key={c.id}
+              c={c}
+              primeiro={i === 0}
+              ultimo={i === lista.length - 1}
+              aoAcao={(a) => (a === 'arquivar' ? void arquivar(c) : a === 'subir' || a === 'descer' ? executar((est) => moverConta(est, c.id, a === 'subir' ? -1 : 1)) : setDlg(a === 'transferir' ? { tipo: 'transferir', origem: c } : { tipo: a, conta: c }))}
+            />
+          ))}
+        </ul>
       </Secao>
     );
   };
@@ -142,6 +92,7 @@ export default function Bancos() {
               <Icone nome="transferir" tamanho={18} /> Transferir
             </button>
           )}
+          <Link to="/importar" className="btn-secundario"><Icone nome="backup" tamanho={18} /> Importar extrato</Link>
           <button type="button" className="btn-primario" onClick={() => setDlg({ tipo: 'conta' })}>
             <Icone nome="adicionar" tamanho={18} /> Nova conta
           </button>
@@ -303,5 +254,87 @@ function DialogoHistorico({ conta, aoFechar }: { conta: ContaBancaria; aoFechar:
         </ul>
       )}
     </Modal>
+  );
+}
+
+type AcaoBanco = 'conta' | 'ajuste' | 'transferir' | 'historico' | 'arquivar' | 'subir' | 'descer';
+
+/** Card de banco: toque no topo abre/fecha a lista de lançamentos da conta. */
+function CartaoBanco({ c, primeiro, ultimo, aoAcao }: { c: ContaBancaria; primeiro: boolean; ultimo: boolean; aoAcao: (a: AcaoBanco) => void }) {
+  const e = useEstado();
+  const [aberto, setAberto] = useState(false);
+  const [limite, setLimite] = useState(15);
+  const fat = visaoBancoComFaturas(e, c.id);
+  const equiv = c.moeda === 'USDT' ? equivalenciaEstimada(c.saldoAtual, e.config.cotacaoUsdt) : null;
+  const ts = aberto ? transacoesDaConta(e, c.id) : [];
+  const categorias = mapaPorId(e.categorias);
+  const idLista = `lanc-${c.id}`;
+  return (
+    <li className="cartao min-w-0">
+      <button type="button" className="flex w-full min-w-0 items-center justify-between gap-3 p-4 text-left hover:bg-surface2" aria-expanded={aberto} aria-controls={idLista} onClick={() => setAberto((x) => !x)}>
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.cor }} aria-hidden />
+          <span className="min-w-0">
+            <span className="block truncate text-base font-semibold">{c.nome}</span>
+            <span className="text-xs text-fraco">{TIPOS[c.tipo]} · {aberto ? 'ocultar lançamentos' : 'ver lançamentos'}</span>
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="text-right">
+            <Valor v={c.saldoAtual} m={c.moeda} className="text-lg font-semibold" />
+            {equiv !== null && <span className="block text-xs text-fraco">≈ <span className="num">{moeda(equiv)}</span> est.</span>}
+          </span>
+          <Icone nome={aberto ? 'setaCima' : 'setaBaixo'} tamanho={16} className="text-fraco" />
+        </span>
+      </button>
+      {fat.emAberto > 0 && (
+        <p className="border-t border-borda px-4 py-2 text-sm">
+          Faturas de cartão a pagar: <Valor v={fat.emAberto} modo="neutro" /> · sobra após pagar: <Valor v={fat.sobra} className="font-semibold" />
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-borda px-4 py-3">
+        <button type="button" className="btn-secundario" onClick={() => abrirLancamento({ tipo: 'despesa', origem: { tipo: 'banco', id: c.id } })}>− Gasto</button>
+        <button type="button" className="btn-secundario" onClick={() => abrirLancamento({ tipo: 'receita', origem: { tipo: 'banco', id: c.id } })}>+ Ganho</button>
+        <button type="button" className="btn-fantasma" onClick={() => aoAcao('conta')}><Icone nome="editar" tamanho={16} /> Editar</button>
+        <button type="button" className="btn-fantasma" onClick={() => aoAcao('ajuste')}><Icone nome="ajuste" tamanho={16} /> Ajustar saldo</button>
+        <MenuAcoes
+          rotulo={`Mais ações de ${c.nome}`}
+          itens={[
+            { rotulo: 'Transferir', icone: 'transferir', aoClicar: () => aoAcao('transferir') },
+            { rotulo: 'Histórico de ajustes', icone: 'lista', aoClicar: () => aoAcao('historico') },
+            ...(primeiro ? [] : [{ rotulo: 'Mover para cima', icone: 'setaCima' as const, aoClicar: () => aoAcao('subir') }]),
+            ...(ultimo ? [] : [{ rotulo: 'Mover para baixo', icone: 'setaBaixo' as const, aoClicar: () => aoAcao('descer') }]),
+            { rotulo: 'Arquivar', icone: 'arquivo', perigo: true, aoClicar: () => aoAcao('arquivar') },
+          ]}
+        />
+      </div>
+      {aberto && (
+        <div id={idLista} className="border-t border-borda">
+          {ts.length === 0 ? (
+            <p className="p-4 text-sm text-fraco">Nenhum lançamento nesta conta ainda.</p>
+          ) : (
+            <>
+              <ul className="divide-y divide-borda">
+                {ts.slice(0, limite).map((t) => {
+                  const cat = t.categoriaId ? categorias.get(t.categoriaId) : undefined;
+                  return (
+                    <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{t.descricao || cat?.nome || ROTULO_TIPO[t.tipo]}</span>
+                        <span className="block truncate text-xs text-fraco"><span className="num">{data(t.data)}</span>{cat ? ` · ${cat.icone} ${cat.nome}` : ''}{t.tipo === 'transferencia' ? ' · transferência' : t.tipo === 'ajuste' ? ' · ajuste' : ''}</span>
+                      </span>
+                      <Valor v={valorNaConta(t, c.id)} m={c.moeda} modo="sinal" />
+                    </li>
+                  );
+                })}
+              </ul>
+              {ts.length > limite && (
+                <button type="button" className="btn-fantasma w-full" onClick={() => setLimite((l) => l + 30)}>Ver mais ({ts.length - limite})</button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

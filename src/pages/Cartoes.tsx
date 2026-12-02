@@ -7,7 +7,8 @@ import { valorEmAberto } from '@/lib/calc/cartao';
 import { data, lerValor, mesAno, moeda, paraCampo } from '@/lib/format';
 import { F } from '@/lib/formulas';
 import { executar, useEstado } from '@/store/app';
-import { visaoCartao } from '@/store/visoes';
+import { visaoBancoComFaturas, visaoCartao } from '@/store/visoes';
+import { abrirLancamento } from '@/store/lancamento';
 import { Pagina, Secao } from '@/components/ui/Pagina';
 import { Modal } from '@/components/ui/Modal';
 import { Campo, CampoValor, Selecao } from '@/components/ui/Campo';
@@ -58,18 +59,23 @@ function CartaoItem({ c, aoEditar }: { c: Cartao; aoEditar: () => void }) {
   const v = visaoCartao(e, c.id);
   const faturas = e.faturas.filter((f) => f.cartaoId === c.id).sort((a, b) => b.ciclo.localeCompare(a.ciclo));
   const [verTodas, setVerTodas] = useState(false);
+  const banco = e.contas.find((x) => x.id === c.bancoPagadorId);
+  const pagar = visaoBancoComFaturas(e, c.bancoPagadorId);
   return (
     <li className="cartao min-w-0 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="truncate font-semibold">{c.nome}</h2>
-          <p className="text-xs text-fraco">Fecha dia {c.diaFechamento} · vence dia {c.diaVencimento} · paga por {e.contas.find((x) => x.id === c.bancoPagadorId)?.nome ?? '?'}</p>
+          <p className="text-xs text-fraco">Fecha dia {c.diaFechamento} · vence dia {c.diaVencimento}</p>
         </div>
-        <div className="flex shrink-0">
+        <div className="flex shrink-0 gap-1">
           <button type="button" className="btn-fantasma px-2" onClick={aoEditar} aria-label={`Editar ${c.nome}`}><Icone nome="editar" tamanho={18} /></button>
           <button type="button" className="btn-fantasma px-2" onClick={() => executar((est) => definirCartaoAtivo(est, c.id, false), 'Cartão arquivado.')} aria-label={`Arquivar ${c.nome}`}><Icone nome="arquivo" tamanho={18} /></button>
         </div>
       </div>
+      <button type="button" className="btn-primario mt-3 w-full sm:w-auto" onClick={() => abrirLancamento({ tipo: 'despesa', origem: { tipo: 'cartao', id: c.id } })}>
+        <Icone nome="adicionar" tamanho={18} /> Gasto no cartão
+      </button>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <div><dt className="text-xs text-fraco">Limite</dt><dd><Valor v={c.limite} modo="neutro" /></dd></div>
         <div>
@@ -82,6 +88,17 @@ function CartaoItem({ c, aoEditar }: { c: Cartao; aoEditar: () => void }) {
           {v.aberta && <dd className="text-xs text-fraco">vence <span className="num">{data(v.aberta.dataVencimento)}</span></dd>}
         </div>
       </dl>
+      {banco && (
+        <div className="mt-3 rounded-raio bg-surface2 p-3 text-sm">
+          <p className="text-xs text-fraco">Banco pagador: {banco.nome}</p>
+          <div className="mt-1 grid grid-cols-3 gap-2">
+            <span><span className="block text-xs text-fraco">Saldo</span><Valor v={banco.saldoAtual} /></span>
+            <span><span className="block text-xs text-fraco">Faturas a pagar</span><Valor v={pagar.emAberto} modo="neutro" /></span>
+            <span><span className="block text-xs text-fraco">Sobra</span><Valor v={pagar.sobra} className="font-semibold" /></span>
+          </div>
+          <p className="mt-1 text-xs text-fraco">Soma as faturas em aberto de todos os cartões pagos por este banco.</p>
+        </div>
+      )}
       {faturas.length > 0 && (
         <div className="mt-3 border-t border-borda pt-2">
           <ul className="divide-y divide-borda">

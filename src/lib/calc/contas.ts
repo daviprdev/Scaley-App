@@ -44,3 +44,8 @@ export function equivalenciaEstimada(valorUsdt: number, cotacao: number): number
 export function saldoAposTransacao(saldoAtual: number, t: Transacao, contaId: string): number {
   return somar([saldoAtual, efeitoNoSaldo(t, contaId)]);
 }
+
+/** Saldo que sobra depois de quitar o valor em aberto das faturas pagas por esta conta. */
+export function saldoAposFaturas(saldo: number, emAbertoFaturas: number): number {
+  return somar([saldo, -emAbertoFaturas]);
+}

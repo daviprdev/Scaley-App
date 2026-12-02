@@ -58,13 +58,14 @@ export function dataHora(iso: string | null): string {
 
 /**
  * Lê "1.234,56", "1234,56", "1234.56", "R$ 10" → número. Vazio ou inválido → NaN.
- * Regra: se há vírgula, ela é o separador decimal e pontos são milhar.
+ * Regra: se há vírgula, ela é o decimal e pontos são milhar. Sem vírgula, "1.000" é milhar e "10.5" é decimal.
  */
 export function lerValor(s: string): number {
   let t = s.replace(/[R$\sUSDT]/gi, '').replace('−', '-');
   if (!t) return Number.NaN;
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if ((t.match(/\./g) ?? []).length > 1) t = t.replace(/\./g, '');
+  // pt-BR: "1.000" e "12.345" são milhar (ponto seguido de exatamente 3 dígitos); "10.5" é decimal.
+  else if ((t.match(/\./g) ?? []).length > 1 || /^-?\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
   if (!/^-?\d*\.?\d*$/.test(t) || t === '-' || t === '.') return Number.NaN;
   return Number(t);
 }

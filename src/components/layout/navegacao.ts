@@ -11,11 +11,12 @@ export const NAV_PRINCIPAL: ItemNav[] = [
   { para: '/lancamentos', rotulo: 'Lançamentos', icone: 'lista' },
   { para: '/bancos', rotulo: 'Bancos', icone: 'banco' },
   { para: '/cartoes', rotulo: 'Cartões', icone: 'cartao' },
+  { para: '/importar', rotulo: 'Importar extrato', icone: 'backup' },
   { para: '/operacoes', rotulo: 'Operações', icone: 'operacao' },
   { para: '/insumos', rotulo: 'Insumos', icone: 'insumo' },
   { para: '/assinaturas', rotulo: 'Assinaturas', icone: 'recorrente' },
   { para: '/categorias', rotulo: 'Categorias', icone: 'categoria' },
-  { para: '/simulador', rotulo: 'Simulador', icone: 'simulador' },
+  { para: '/calculadora', rotulo: 'Calculadora de ROI', icone: 'simulador' },
   { para: '/relatorios', rotulo: 'Relatórios', icone: 'relatorio' },
 ];
 
@@ -30,6 +31,6 @@ export const NAV_INFERIOR: ItemNav[] = [
   { para: '/', rotulo: 'Início', icone: 'inicio' },
   { para: '/bancos', rotulo: 'Bancos', icone: 'banco' },
   { para: '/operacoes', rotulo: 'Operações', icone: 'operacao' },
-  { para: '/relatorios', rotulo: 'Relatórios', icone: 'relatorio' },
+  { para: '/calculadora', rotulo: 'ROI', icone: 'simulador' },
   { para: '/mais', rotulo: 'Mais', icone: 'mais' },
 ];

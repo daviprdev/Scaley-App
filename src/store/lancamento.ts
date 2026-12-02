@@ -4,6 +4,8 @@ export interface PedidoLancamento {
   editarId?: string;
   operacaoId?: string;
   tipo?: 'despesa' | 'receita';
+  /** Pré-seleciona a origem (ex.: "+ Gasto" num cartão). */
+  origem?: { tipo: 'banco' | 'cartao'; id: string };
 }
 
 export const useLancamento = create<{ pedido: PedidoLancamento | null }>(() => ({ pedido: null }));

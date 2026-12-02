@@ -76,7 +76,7 @@ function DialogoInsumo({ insumo, aoFechar }: { insumo?: Insumo; aoFechar: () => 
       <form id="f-ins" onSubmit={salvar} className="flex flex-col gap-4">
         <Campo rotulo="Nome" value={nome} onChange={(ev) => setNome(ev.target.value)} autoFocus required maxLength={60} />
         <Campo rotulo="Unidade" value={unidade} onChange={(ev) => setUnidade(ev.target.value)} required maxLength={20} dica="Ex.: GB, unidade, chip" />
-        <Opcoes rotulo="Escopo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'operacional', rotulo: 'Operacional' }, { valor: 'pessoal', rotulo: 'Pessoal' }]} />
+        <Opcoes rotulo="Grupo" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: 'operacional', rotulo: 'Operação' }, { valor: 'pessoal', rotulo: 'Pessoal' }]} />
         <CampoValor rotulo="Custo unitário inicial" value={custo} onChange={(ev) => setCusto(ev.target.value)} disabled={temCompra} dica={temCompra ? 'Com compras registradas, o custo é a média ponderada delas.' : 'Usado até a primeira compra.'} />
       </form>
     </Modal>

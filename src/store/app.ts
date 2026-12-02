@@ -6,11 +6,27 @@ import { create } from 'zustand';
 import type { Escopo, Estado } from '@/types/domain';
 import { ErroDominio, type Ctx } from '@/domain/base';
 import { recalcular } from '@/domain/derivados';
-import { atualizarConfig } from '@/domain/config';
 import { executarRotinas } from '@/domain/rotinas';
 import { ctxAgora } from './ctx';
 import { definirChave, encerrarPersistencia, ouvirGravacao, persistir, type StatusGravacao } from './persistencia';
 import { toast } from './toasts';
+import { alertasDeGasto } from './visoes';
+import { notificar } from '@/lib/notificacoes';
+
+/** Alertas de gasto: sempre como aviso na tela; como notificação do sistema se estiverem ativas. */
+function avisarGastos(antes: Estado, depois: Estado, hoje: string) {
+  let msgs: string[];
+  try {
+    msgs = alertasDeGasto(antes, depois, hoje);
+  } catch {
+    return;
+  }
+  const n = depois.config.notificacoes;
+  for (const m of msgs) {
+    setTimeout(() => toast(m, 'alerta'), 600);
+    if (n?.ativas) void notificar('Alerta de gasto', m, `alerta-${hoje}-${m.slice(0, 20)}`);
+  }
+}
 
 export type Fase = 'iniciando' | 'novo' | 'bloqueado' | 'aberto' | 'erro';
 
@@ -61,9 +77,11 @@ export const useApp = create<AppStore>((set, get) => ({
     const atual = get().estado;
     if (!atual) return { ok: false, erro: 'Cofre bloqueado.' };
     try {
-      const novo = recalcular(fn(atual, ctxAgora()));
+      const ctx = ctxAgora();
+      const novo = recalcular(fn(atual, ctx));
       set({ estado: novo });
       persistir(novo);
+      avisarGastos(atual, novo, ctx.hoje);
       return { ok: true };
     } catch (err) {
       if (err instanceof ErroDominio) return { ok: false, erro: err.message };
@@ -121,8 +139,4 @@ export function executar(fn: (e: Estado, ctx: Ctx) => Estado, sucesso?: string):
 
 export function useEscopo(): Escopo {
   return useApp((s) => s.estado?.config.acentoEscopo ?? 'pessoal');
-}
-
-export function trocarEscopo(escopo: Escopo): void {
-  executar((e) => atualizarConfig(e, { acentoEscopo: escopo }));
 }

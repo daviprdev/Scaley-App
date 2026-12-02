@@ -9,3 +9,5 @@ export * from './estoque';
 export * from './globais';
 export * from './simulador';
 export * from './relatorio';
+export * from './caixa';
+export * from './calculadora';

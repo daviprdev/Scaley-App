@@ -83,6 +83,22 @@ pagamento de fatura, diário, compra de insumo, assinatura); `categoria.arquivad
 11. **Mesclar backup** une por id e mantém o registro local em caso de conflito; dias que colidem
     (mesma operação e data, ids diferentes) são descartados com seus vínculos.
 
+## Ajustes pedidos após a primeira versão
+
+- **Pessoal e operação unificados** (uso tudo no mesmo CPF): não há mais seletor de escopo. O grupo de cada lançamento
+  vem da categoria (categorias continuam marcadas como Pessoal/Operação para relatórios e custo fixo). Receita vale nos dois.
+- **Visão de caixa unificada** (`src/lib/calc/caixa.ts`): ganhos = receitas + receita do diário sem lançamento no banco;
+  gastos = despesas (banco e cartão) + custo direto do diário sem lançamento. Consumo de insumo não entra (o dinheiro saiu
+  na compra). Nada conta duas vezes. O diário já sugere a primeira conta BRL para gerar o lançamento de caixa.
+- **Total estimado em BRL** = saldo BRL + saldo USDT × cotação manual. Substitui, a pedido, a regra original de nunca
+  somar as moedas; fica sempre rotulado como estimativa e os dois saldos continuam visíveis separados.
+- **Lucro por período** (mês, ano, total) no lugar do runway.
+- **Importar extrato** (OFX e CSV) no próprio aparelho, com mapeamento de colunas, prévia, categoria em lote e
+  proteção contra duplicidade (FITID ou data+valor+descrição). Opção de manter o saldo atual (corrige o saldo inicial).
+- **Notificações**: resumo do dia e alertas (limite diário/mensal, teto de categoria, gasto acima do dobro da média de
+  30 dias). Limitação: sem servidor e com dados cifrados, só disparam com o app aberto e desbloqueado (ou ao desbloquear).
+- **Calculadora de ROI** (antes "Simulador"): calculadora simples no topo + simulação de operação.
+
 ## Backup remoto (opcional)
 
 Crie no **seu** projeto Supabase um bucket privado `painel-backup` com políticas de insert/update/select para a

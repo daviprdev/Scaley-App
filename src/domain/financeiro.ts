@@ -306,6 +306,7 @@ export interface OpcoesLancamento {
   vinculo?: VinculoTransacao;
   diaOperacaoId?: string;
   assinaturaId?: string;
+  importId?: string;
   /** Geração automática (assinatura) não pode travar por limite; o aviso aparece no cartão. */
   permitirEstouro?: boolean;
 }
@@ -319,7 +320,6 @@ export function lancar(
 ): { estado: Estado; transacao: Transacao } {
   const valor = valorPositivo(d.valor);
   const data = dataValida(d.data);
-  exigir(d.tipo === 'despesa' || d.escopo === 'operacional', 'Receita só existe no escopo operacional.');
 
   if (d.categoriaId) {
     const cat = buscar(e.categorias, d.categoriaId, 'Categoria');
@@ -344,6 +344,7 @@ export function lancar(
     diaOperacaoId: op.diaOperacaoId,
     assinaturaId: op.assinaturaId,
     vinculo: op.vinculo,
+    importId: op.importId,
     descricao: d.descricao.trim().slice(0, 300),
     criadoEm: op.criadoEm ?? ctx.agora,
   };
@@ -391,5 +392,5 @@ export function editarTransacao(e: Estado, id: string, d: DadosLancamento, ctx: 
   exigir(t.tipo === 'despesa' || t.tipo === 'receita', 'Transferências e ajustes não são editáveis; exclua e lance de novo.');
   exigir(!t.vinculo || t.vinculo === 'assinatura', 'Lançamento gerado por outro fluxo: edite na origem (diário, compra de insumo ou fatura).');
   const sem = excluirTransacao(e, id);
-  return lancar(sem, d, ctx, { id: t.id, criadoEm: t.criadoEm, vinculo: t.vinculo, assinaturaId: t.assinaturaId }).estado;
+  return lancar(sem, d, ctx, { id: t.id, criadoEm: t.criadoEm, vinculo: t.vinculo, assinaturaId: t.assinaturaId, importId: t.importId }).estado;
 }

@@ -53,8 +53,8 @@ export default function Relatorios() {
       <Filtros resumo={resumoFiltro}>
         <Campo rotulo="De" type="date" value={de} onChange={(ev) => setDe(ev.target.value)} />
         <Campo rotulo="Até" type="date" value={ate} onChange={(ev) => setAte(ev.target.value)} />
-        <Selecao rotulo="Escopo" value={escopo} onChange={(ev) => setEscopo(ev.target.value as Escopo | '')}>
-          <option value="">Todos</option><option value="pessoal">Pessoal</option><option value="operacional">Operacional</option>
+        <Selecao rotulo="Grupo" value={escopo} onChange={(ev) => setEscopo(ev.target.value as Escopo | '')}>
+          <option value="">Todos</option><option value="pessoal">Pessoal</option><option value="operacional">Operação</option>
         </Selecao>
         <Selecao rotulo="Categoria" value={categoriaId} onChange={(ev) => setCategoriaId(ev.target.value)}>
           <option value="">Todas</option>

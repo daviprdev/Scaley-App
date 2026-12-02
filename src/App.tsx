@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { existeCofre } from '@/lib/crypto/vault';
 import { useApp } from '@/store/app';
 import { useBloqueioAutomatico } from '@/hooks/useBloqueioAutomatico';
@@ -19,6 +19,7 @@ const Operacoes = lazy(() => import('@/pages/Operacoes'));
 const OperacaoDetalhe = lazy(() => import('@/pages/OperacaoDetalhe'));
 const Insumos = lazy(() => import('@/pages/Insumos'));
 const Simulador = lazy(() => import('@/pages/Simulador'));
+const ImportarExtrato = lazy(() => import('@/pages/ImportarExtrato'));
 const Relatorios = lazy(() => import('@/pages/Relatorios'));
 const Configuracoes = lazy(() => import('@/pages/Configuracoes'));
 const Perfil = lazy(() => import('@/pages/Perfil'));
@@ -44,7 +45,9 @@ const router = createBrowserRouter([
       { path: 'operacoes', element: s(<Operacoes />) },
       { path: 'operacoes/:id', element: s(<OperacaoDetalhe />) },
       { path: 'insumos', element: s(<Insumos />) },
-      { path: 'simulador', element: s(<Simulador />) },
+      { path: 'calculadora', element: s(<Simulador />) },
+      { path: 'simulador', element: <Navigate to="/calculadora" replace /> },
+      { path: 'importar', element: s(<ImportarExtrato />) },
       { path: 'relatorios', element: s(<Relatorios />) },
       { path: 'configuracoes', element: s(<Configuracoes />) },
       { path: 'perfil', element: s(<Perfil />) },
@@ -58,7 +61,8 @@ const router = createBrowserRouter([
 /** Tema e acento do escopo aplicados no <html>. */
 function useTema() {
   const tema = useApp((st) => st.estado?.config.tema ?? 'escuro');
-  const escopo = useApp((st) => st.estado?.config.acentoEscopo ?? 'pessoal');
+  // Pessoal e operação unificados: um único acento de cor.
+  const escopo = 'operacional';
   useEffect(() => {
     const html = document.documentElement;
     html.dataset.tema = tema;
