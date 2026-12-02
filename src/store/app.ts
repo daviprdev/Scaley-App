@@ -1,0 +1,128 @@
+/**
+ * Store em memória. O estado completo vive aqui enquanto o cofre está aberto.
+ * Toda mutação passa por aplicar(): domínio → recalcular → set → persistir().
+ */
+import { create } from 'zustand';
+import type { Escopo, Estado } from '@/types/domain';
+import { ErroDominio, type Ctx } from '@/domain/base';
+import { recalcular } from '@/domain/derivados';
+import { atualizarConfig } from '@/domain/config';
+import { executarRotinas } from '@/domain/rotinas';
+import { ctxAgora } from './ctx';
+import { definirChave, encerrarPersistencia, ouvirGravacao, persistir, type StatusGravacao } from './persistencia';
+import { toast } from './toasts';
+
+export type Fase = 'iniciando' | 'novo' | 'bloqueado' | 'aberto' | 'erro';
+
+export type Resultado = { ok: true } | { ok: false; erro: string };
+
+interface AppStore {
+  fase: Fase;
+  estado: Estado | null;
+  mascarado: boolean;
+  gravacao: StatusGravacao;
+  avisos: string[];
+  erroFatal: string | null;
+  definirFase: (f: Fase, erro?: string) => void;
+  abrir: (estado: Estado, chave: CryptoKey) => void;
+  bloquear: () => Promise<void>;
+  mascarar: (v: boolean) => void;
+  aplicar: (fn: (e: Estado, ctx: Ctx) => Estado) => Resultado;
+  substituir: (e: Estado) => void;
+  rodarRotinas: () => void;
+  dispensarAvisos: () => void;
+}
+
+export const useApp = create<AppStore>((set, get) => ({
+  fase: 'iniciando',
+  estado: null,
+  mascarado: false,
+  gravacao: 'ok',
+  avisos: [],
+  erroFatal: null,
+
+  definirFase: (fase, erro) => set({ fase, erroFatal: erro ?? null }),
+
+  abrir: (estado, chave) => {
+    definirChave(chave);
+    set({ estado, fase: 'aberto', mascarado: false, erroFatal: null });
+    get().rodarRotinas();
+  },
+
+  bloquear: async () => {
+    if (get().fase !== 'aberto') return;
+    await encerrarPersistencia();
+    set({ estado: null, fase: 'bloqueado', avisos: [] });
+  },
+
+  mascarar: (mascarado) => set({ mascarado }),
+
+  aplicar: (fn) => {
+    const atual = get().estado;
+    if (!atual) return { ok: false, erro: 'Cofre bloqueado.' };
+    try {
+      const novo = recalcular(fn(atual, ctxAgora()));
+      set({ estado: novo });
+      persistir(novo);
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof ErroDominio) return { ok: false, erro: err.message };
+      console.error(err);
+      return { ok: false, erro: 'Erro inesperado. Nada foi alterado.' };
+    }
+  },
+
+  substituir: (estado) => {
+    set({ estado });
+    persistir(estado);
+  },
+
+  rodarRotinas: () => {
+    const e = get().estado;
+    if (!e) return;
+    try {
+      const r = executarRotinas(e, ctxAgora());
+      if (r.mudou) {
+        set({ estado: r.estado });
+        persistir(r.estado);
+        const partes = [];
+        if (r.assinaturasGeradas) partes.push(`${r.assinaturasGeradas} assinatura(s) lançada(s)`);
+        if (r.faturasFechadas) partes.push(`${r.faturasFechadas} fatura(s) fechada(s)`);
+        toast(partes.join(' · '), 'info');
+      }
+      if (r.avisos.length) set({ avisos: r.avisos });
+    } catch (err) {
+      console.error('Falha nas rotinas automáticas', err);
+    }
+  },
+
+  dispensarAvisos: () => set({ avisos: [] }),
+}));
+
+ouvirGravacao((gravacao) => useApp.setState({ gravacao }));
+
+/** Estado garantido (só usar dentro da área desbloqueada). */
+export function useEstado(): Estado {
+  const e = useApp((s) => s.estado);
+  if (!e) throw new Error('Estado indisponível com o cofre bloqueado.');
+  return e;
+}
+
+/** Executa uma mutação e mostra o erro (ou o sucesso) num toast. */
+export function executar(fn: (e: Estado, ctx: Ctx) => Estado, sucesso?: string): boolean {
+  const r = useApp.getState().aplicar(fn);
+  if (!r.ok) {
+    toast(r.erro, 'erro');
+    return false;
+  }
+  if (sucesso) toast(sucesso, 'sucesso');
+  return true;
+}
+
+export function useEscopo(): Escopo {
+  return useApp((s) => s.estado?.config.acentoEscopo ?? 'pessoal');
+}
+
+export function trocarEscopo(escopo: Escopo): void {
+  executar((e) => atualizarConfig(e, { acentoEscopo: escopo }));
+}
