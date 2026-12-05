@@ -1,0 +1,27 @@
+/** Textos de explicação (fórmula) exibidos nos tooltips. Espelham src/lib/calc. */
+export const F = {
+  saldoBRL: 'Σ saldoAtual das contas BRL ativas',
+  saldoUSDT: 'Σ saldoAtual das contas USDT ativas (nunca somado ao BRL)',
+  equivalencia: 'saldo USDT × cotação manual — estimativa',
+  gastoMes: 'Σ despesas pessoais em BRL no mês (banco + cartão)',
+  receitaDia: 'Σ receita do diário de todas as operações no dia',
+  custoDia: 'custoDireto + Σ (consumo × custoUnitário)',
+  lucroDia: 'receita − custoDia',
+  posRepos: 'receita(dia) − contasAtivas × churnMédio7d × custoMédioConta7d',
+  contasAtivas: 'Σ criadas até o dia − Σ banidas até o dia',
+  churn7d: 'média de banidas(d) ÷ contasAtivas(d−1) nos últimos 7 dias com base > 0',
+  roi: '(receitaAcum − custoAcum) ÷ custoAcum',
+  margem: 'lucroAcum ÷ receitaAcum',
+  payback: 'primeiro dia em que receitaAcum ≥ custoAcum',
+  custoContaViva: 'custoAcum ÷ contasAtivasAtual',
+  contasMinimas:
+    'custoFixoDiário ÷ (receitaPorContaVivaMédia7d − custoVariávelPorConta7d − churnMédio7d × custoMédioConta7d); custoFixoDiário = Σ assinaturas operacionais ÷ 30 + despesas fixas operacionais (30d) ÷ 30',
+  custoMedioConta: 'custoAcum7d ÷ contasCriadas7d',
+  custoReposicao: 'contasAtivas × churnMédio7d × custoMédioConta7d',
+  burn: 'Σ despesas em BRL dos últimos 30 dias ÷ 30',
+  runway: 'saldo consolidado BRL ÷ burn rate 30d',
+  receitaAcum: 'Σ receita de todos os dias lançados',
+  custoAcum: 'Σ custoDia de todos os dias lançados',
+  limiteDisponivel: 'limite − Σ (total − pago) das faturas não quitadas',
+  custoFixo: 'Σ assinaturas operacionais ativas ÷ 30 + despesas operacionais de categorias fixas (30d, sem assinaturas) ÷ 30',
+} as const;

@@ -1,0 +1,202 @@
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Tokens ─────────────────────────────────────────────── */
+:root {
+  --acento-pessoal: #e8a33d;
+  --acento-operacional: #38bdf8;
+  --positivo: #22c55e;
+  --negativo: #ef4444;
+  --alerta: #f59e0b;
+  --raio: 12px;
+
+  /* escuro (padrão) */
+  --bg: #0b0d10;
+  --surface: #13161b;
+  --surface-2: #1a1e25;
+  --borda: #2a3039;
+  --texto: #e7e9ec;
+  --texto-fraco: #a0a8b4;
+  /* variantes para texto: no escuro, os próprios tokens já passam AA */
+  --positivo-texto: var(--positivo);
+  --negativo-texto: #f87171;
+  --alerta-texto: var(--alerta);
+  --pessoal-texto: var(--acento-pessoal);
+  --operacional-texto: var(--acento-operacional);
+  --foco: #e7e9ec;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+[data-tema='claro'] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef0f3;
+  --borda: #d5dae1;
+  --texto: #111418;
+  --texto-fraco: #535c69;
+  /* no claro, verde/vermelho/âmbar/ciano puros não passam AA em texto: usamos tons escuros da mesma família */
+  --positivo-texto: #15803d;
+  --negativo-texto: #b91c1c;
+  --alerta-texto: #a16207;
+  --pessoal-texto: #92400e;
+  --operacional-texto: #075985;
+  --foco: #111418;
+  --sombra: 0 1px 2px rgb(15 20 30 / 0.08);
+  color-scheme: light;
+}
+
+[data-escopo='pessoal'] {
+  --acento: var(--acento-pessoal);
+  --acento-texto: var(--pessoal-texto);
+}
+[data-escopo='operacional'] {
+  --acento: var(--acento-operacional);
+  --acento-texto: var(--operacional-texto);
+}
+
+/* ── Base ───────────────────────────────────────────────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  @apply bg-bg font-sans text-texto antialiased;
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+#root {
+  min-height: 100dvh;
+}
+.num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.num-quebra {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Valores mascarados quando a janela perde o foco */
+.mascarado .num,
+.mascarado [data-sensivel] {
+  filter: blur(9px);
+  user-select: none;
+}
+.mascarado .recharts-wrapper {
+  filter: blur(12px);
+}
+
+.pb-seguro {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-seguro {
+  padding-top: env(safe-area-inset-top);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+dialog {
+  color: inherit;
+}
+
+input[type='date'] {
+  min-width: 0;
+}
+
+/* Remove setas de input numérico */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+@layer components {
+  .cartao {
+    @apply rounded-raio border border-borda bg-surface;
+    box-shadow: var(--sombra);
+  }
+  .campo {
+    @apply min-h-toque w-full min-w-0 rounded-raio border border-borda bg-surface2 px-3 text-base text-texto placeholder:text-fraco;
+  }
+  .campo:disabled {
+    @apply opacity-60;
+  }
+  .rotulo {
+    @apply mb-1 block text-sm font-medium text-fraco;
+  }
+  .btn {
+    @apply inline-flex min-h-toque min-w-toque select-none items-center justify-center gap-2 rounded-raio border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primario {
+    @apply btn border-transparent bg-texto text-bg hover:opacity-90;
+  }
+  .btn-secundario {
+    @apply btn border-borda bg-surface2 text-texto hover:bg-borda;
+  }
+  .btn-fantasma {
+    @apply btn border-transparent bg-transparent text-texto hover:bg-surface2;
+  }
+  .btn-perigo {
+    @apply btn border-transparent text-white;
+    background: #b91c1c;
+  }
+  .chip {
+    @apply inline-flex min-h-toque items-center gap-1 rounded-full border border-borda bg-surface2 px-3 text-sm;
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-checked='true'] {
+    @apply border-texto bg-texto text-bg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.anim-subir {
+  animation: subir 160ms ease-out;
+}
+
+.metrica-valor .num {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
