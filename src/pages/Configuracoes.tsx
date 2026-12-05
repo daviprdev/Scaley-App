@@ -6,6 +6,8 @@ import type { ConfigNotificacoes } from '@/types/domain';
 import { notificar, pedirPermissao, permissaoAtual } from '@/lib/notificacoes';
 import { toast } from '@/store/toasts';
 import { apagarCofre } from '@/lib/crypto/vault';
+import { zerarDados } from '@/domain/seed';
+import { useNavigate } from 'react-router-dom';
 import { lerValor, paraCampo } from '@/lib/format';
 import { executar, useEstado } from '@/store/app';
 import { Pagina, Secao } from '@/components/ui/Pagina';
@@ -22,6 +24,7 @@ export default function Configuracoes() {
   const [cotacao, setCotacao] = useState(paraCampo(c.cotacaoUsdt || undefined));
   const [meta, setMeta] = useState(paraCampo(c.metaGlobal ?? undefined));
   const [apagar, setApagar] = useState(false);
+  const [zerar, setZerar] = useState(false);
 
   return (
     <Pagina titulo="Configurações">
@@ -52,12 +55,21 @@ export default function Configuracoes() {
       </Secao>
 
       <Secao titulo="Zona de perigo">
-        <div className="cartao p-4">
-          <p className="text-sm">Apaga o cofre deste aparelho. Sem backup, os dados se perdem para sempre.</p>
-          <button type="button" className="btn-perigo mt-3" onClick={() => setApagar(true)}><Icone nome="lixo" tamanho={18} /> Apagar tudo</button>
+        <div className="cartao flex flex-col gap-4 p-4">
+          <div>
+            <p className="text-sm font-semibold">Zerar dados</p>
+            <p className="text-sm text-fraco">Apaga bancos, cartões, lançamentos, operações, insumos e assinaturas. Mantém PIN, perfil, categorias-base e preferências. Bom para começar do zero depois de testar.</p>
+            <button type="button" className="btn-secundario mt-2 text-neg" onClick={() => setZerar(true)}><Icone nome="ajuste" tamanho={18} /> Zerar dados</button>
+          </div>
+          <div className="border-t border-borda pt-4">
+            <p className="text-sm font-semibold">Apagar tudo</p>
+            <p className="text-sm text-fraco">Apaga o cofre inteiro deste aparelho, inclusive o PIN. Sem backup, os dados se perdem para sempre.</p>
+            <button type="button" className="btn-perigo mt-2" onClick={() => setApagar(true)}><Icone nome="lixo" tamanho={18} /> Apagar tudo</button>
+          </div>
         </div>
       </Secao>
       {apagar && <DialogoApagar aoFechar={() => setApagar(false)} />}
+      {zerar && <DialogoZerar aoFechar={() => setZerar(false)} />}
     </Pagina>
   );
 }
@@ -135,5 +147,27 @@ function Notificacoes() {
         </div>
       </div>
     </Secao>
+  );
+}
+
+function DialogoZerar({ aoFechar }: { aoFechar: () => void }) {
+  const [texto, setTexto] = useState('');
+  const navegar = useNavigate();
+  const ok = texto.trim().toUpperCase() === 'ZERAR';
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Zerar dados?"
+      rodape={
+        <>
+          <button type="button" className="btn-secundario" onClick={aoFechar}>Cancelar</button>
+          <button type="button" className="btn-perigo" disabled={!ok} onClick={() => { if (executar((est, ctx) => zerarDados(est, ctx), 'Dados zerados. Comece cadastrando seus bancos.')) { aoFechar(); navegar('/bancos'); } }}>Zerar</button>
+        </>
+      }
+    >
+      <p className="text-sm">Todos os bancos, cartões, lançamentos, operações, insumos, assinaturas e simulações serão apagados. Se quiser guardar uma cópia antes, faça um backup. Digite <strong>ZERAR</strong> para confirmar.</p>
+      <Campo rotulo="Confirmação" className="mt-3" value={texto} onChange={(ev) => setTexto(ev.target.value)} autoComplete="off" />
+    </Modal>
   );
 }

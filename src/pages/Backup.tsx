@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { estadoArmazenamento, pedirArmazenamentoPersistente, rodandoComoApp, type EstadoArmazenamento } from '@/lib/armazenamento';
 import type { Estado } from '@/types/domain';
 import { atualizarConfig } from '@/domain/config';
 import { mesclarEstados, prepararSubstituicao } from '@/domain/backup';
@@ -55,7 +56,8 @@ export default function Backup() {
 
   return (
     <Pagina titulo="Backup" subtitulo={e.config.ultimoBackupEm ? `Último backup: ${dataHora(e.config.ultimoBackupEm)} (${dias} dia(s))` : 'Nenhum backup feito ainda.'}>
-      <p className="cartao p-3 text-sm">
+      <StatusArmazenamento />
+      <p className="cartao mt-3 p-3 text-sm">
         O backup é o estado inteiro cifrado com uma <strong>senha própria</strong> (diferente do PIN, mínimo 8 caracteres). Sem essa senha, o arquivo não abre — nem aqui, nem em lugar nenhum.
       </p>
       <Exportar aoConcluir={marcarBackup} />
@@ -199,5 +201,36 @@ function Remoto({ aoEnviar }: { aoEnviar: () => void }) {
         )}
       </div>
     </Secao>
+  );
+}
+
+/** Onde os dados ficam e se o navegador pode apagá-los. */
+function StatusArmazenamento() {
+  const [st, setSt] = useState<EstadoArmazenamento | null>(null);
+  const atualizar = () => void estadoArmazenamento().then(setSt);
+  useEffect(atualizar, []);
+  const app = rodandoComoApp();
+  const mb = (b: number | null) => (b === null ? '—' : `${(b / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
+  return (
+    <section className="cartao p-4 text-sm" aria-label="Armazenamento">
+      <p className="font-semibold">Onde ficam seus dados</p>
+      <p className="mt-1 text-fraco">
+        Só neste aparelho, num banco local (IndexedDB) cifrado com AES-256. O site na internet só entrega o app: não existe cópia em servidor. Cada aparelho tem o próprio cofre.
+      </p>
+      <ul className="mt-3 flex flex-col gap-1">
+        <li className="flex items-center gap-2">
+          <Icone nome={st?.persistente ? 'ok' : 'alerta'} tamanho={16} className={st?.persistente ? '' : 'text-alerta'} />
+          {st === null ? 'Verificando…' : st.persistente ? 'Armazenamento protegido: o navegador não apaga os dados sozinho.' : 'Armazenamento não protegido: o navegador pode limpar os dados se faltar espaço.'}
+        </li>
+        <li className="flex items-center gap-2">
+          <Icone nome={app ? 'ok' : 'info'} tamanho={16} className={app ? '' : 'text-alerta'} />
+          {app ? 'Aberto como app instalado.' : 'Aberto no navegador. Instale (menu → "Adicionar à tela inicial"): no iPhone, sites não instalados podem perder os dados após dias sem uso.'}
+        </li>
+        {st?.usadoBytes !== null && st?.usadoBytes !== undefined && <li className="text-fraco">Espaço usado: <span className="num">{mb(st.usadoBytes)}</span></li>}
+      </ul>
+      {st && st.suportado && !st.persistente && (
+        <button type="button" className="btn-secundario mt-3" onClick={() => void pedirArmazenamentoPersistente().then(atualizar)}>Proteger armazenamento</button>
+      )}
+    </section>
   );
 }

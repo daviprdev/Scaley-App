@@ -1,6 +1,5 @@
-/** Estado inicial: categorias, insumos e uma operação fictícia de 5 dias para o app não abrir vazio. */
-import { VERSAO_ESTADO, type Categoria, type DiaOperacao, type Estado, type Insumo } from '@/types/domain';
-import { somarDias } from '@/lib/calc/datas';
+/** Estado inicial limpo: só categorias e insumos-base. Nenhum dado fictício. */
+import { VERSAO_ESTADO, type Estado, type Categoria, type Insumo } from '@/types/domain';
 import type { Ctx } from './base';
 
 const CORES = ['#8B93A1', '#7C8DB5', '#8AA39B', '#A59482', '#9B8BB0', '#A08A8A', '#8C9C7A'];
@@ -30,27 +29,6 @@ export function estadoInicial(ctx: Ctx): Estado {
   });
   const insumos = [ins('Proxy', 'GB'), ins('Gmail', 'unidade'), ins('Perfil', 'unidade'), ins('Chip', 'unidade')];
 
-  const opId = ctx.novoId();
-  const inicio = somarDias(ctx.hoje, -4);
-  const valores: [number, number, number, number][] = [
-    [30, 2, 380, 450],
-    [10, 6, 820, 160],
-    [12, 7, 1100, 190],
-    [8, 9, 950, 140],
-    [15, 8, 1250, 220],
-  ];
-  const dias: DiaOperacao[] = valores.map(([c, b, r, k], i) => ({
-    id: ctx.novoId(),
-    operacaoId: opId,
-    data: somarDias(inicio, i),
-    contasCriadas: c,
-    contasBanidas: b,
-    receita: r,
-    custoDireto: k,
-    observacao: 'Dado fictício de exemplo',
-    fechado: false,
-  }));
-
   return {
     versao: VERSAO_ESTADO,
     config: {
@@ -72,19 +50,48 @@ export function estadoInicial(ctx: Ctx): Estado {
     assinaturas: [],
     insumos,
     movimentos: [],
-    operacoes: [
-      {
-        id: opId,
-        nome: 'Operação exemplo',
-        cliente: 'Exemplo',
-        nicho: 'hot',
-        dataInicio: inicio,
-        status: 'ativa',
-        observacao: 'Dados fictícios para o app não abrir vazio. Exclua quando cadastrar a sua.',
-      },
-    ],
-    dias,
+    operacoes: [],
+    dias: [],
     contasIg: [],
     simulacoes: [],
+  };
+}
+
+/**
+ * Versões antigas criavam uma "Operação exemplo" com 5 dias fictícios.
+ * Remove esses dias (só os que não têm nada vinculado) e a operação, se ela ficar vazia.
+ * Idempotente: sem dados de exemplo, devolve o mesmo estado.
+ */
+export const OBS_DIA_EXEMPLO = 'Dado fictício de exemplo';
+
+export function removerDadosExemplo(e: Estado): { estado: Estado; removidos: number } {
+  const ops = new Set(e.operacoes.filter((o) => o.nome === 'Operação exemplo' && o.cliente === 'Exemplo').map((o) => o.id));
+  if (!ops.size) return { estado: e, removidos: 0 };
+  const vinculados = new Set([
+    ...e.transacoes.map((t) => t.diaOperacaoId),
+    ...e.movimentos.map((m) => m.diaOperacaoId),
+  ]);
+  const remover = new Set(
+    e.dias.filter((d) => ops.has(d.operacaoId) && d.observacao === OBS_DIA_EXEMPLO && !vinculados.has(d.id)).map((d) => d.id),
+  );
+  const dias = e.dias.filter((d) => !remover.has(d.id));
+  const opsVazias = new Set(
+    [...ops].filter(
+      (id) => !dias.some((d) => d.operacaoId === id) && !e.contasIg.some((c) => c.operacaoId === id) && !e.transacoes.some((t) => t.operacaoId === id),
+    ),
+  );
+  const removidos = remover.size + opsVazias.size;
+  if (!removidos) return { estado: e, removidos: 0 };
+  return { estado: { ...e, dias, operacoes: e.operacoes.filter((o) => !opsVazias.has(o.id)) }, removidos };
+}
+
+/** Zera todos os dados financeiros mantendo PIN (cofre), perfil e preferências. */
+export function zerarDados(e: Estado, ctx: Ctx): Estado {
+  const novo = estadoInicial(ctx);
+  const { ultimaOrigem: _o, ultimaCategoria: _c, ...config } = e.config;
+  return {
+    ...novo,
+    perfil: e.perfil,
+    config: { ...config, notificacoes: config.notificacoes ? { ...config.notificacoes, ultimoResumo: null } : undefined },
   };
 }

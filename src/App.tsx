@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { existeCofre } from '@/lib/crypto/vault';
 import { useApp } from '@/store/app';
 import { useBloqueioAutomatico } from '@/hooks/useBloqueioAutomatico';
+import { useSessaoUnica } from '@/hooks/useSessaoUnica';
+import { pedirArmazenamentoPersistente } from '@/lib/armazenamento';
 import { Shell } from '@/components/layout/Shell';
 import { Toasts } from '@/components/ui/Toasts';
 import { ConfirmacaoGlobal } from '@/components/ui/Confirmar';
@@ -76,6 +78,12 @@ export function App() {
   const erro = useApp((st) => st.erroFatal);
   useTema();
   useBloqueioAutomatico();
+  useSessaoUnica();
+
+  // Ao abrir o cofre, pede ao navegador para nunca apagar os dados sozinho.
+  useEffect(() => {
+    if (fase === 'aberto') void pedirArmazenamentoPersistente();
+  }, [fase]);
 
   useEffect(() => {
     existeCofre()

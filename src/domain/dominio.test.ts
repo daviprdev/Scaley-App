@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Estado } from '@/types/domain';
+import { somarDias } from '@/lib/calc/datas';
 import { validarEsquema } from '@/lib/schema/estado';
 import {
   ajustarEstoque, ajustarSaldo, comprarInsumo, criarAssinatura, criarCartao, criarCategoria, criarConta, criarOperacao,
@@ -13,8 +14,19 @@ function ctx(hoje = '2026-03-15'): Ctx {
   return { hoje, agora: `${hoje}T12:00:00.000Z`, novoId: () => `id${++n}` };
 }
 
+/** Operação com 5 dias (o antigo "exemplo"), montada só para os testes. */
+function comOperacao(e0: Estado, c: Ctx): Estado {
+  let e = criarOperacao(e0, { nome: 'Op teste', cliente: '', nicho: '', dataInicio: somarDias(c.hoje, -4), status: 'ativa', observacao: '' }, c);
+  const op = e.operacoes.at(-1)!.id;
+  const vals: [number, number, number, number][] = [[30, 2, 380, 450], [10, 6, 820, 160], [12, 7, 1100, 190], [8, 9, 950, 140], [15, 8, 1250, 220]];
+  vals.forEach(([cr, b, r, k], i) => {
+    e = salvarDia(e, { operacaoId: op, data: somarDias(c.hoje, i - 4), contasCriadas: cr, contasBanidas: b, receita: r, custoDireto: k, observacao: '', consumos: [] }, c).estado;
+  });
+  return e;
+}
+
 function base(c = ctx()): { e: Estado; c: Ctx; brl: string; brl2: string; usdt: string; cartao: string } {
-  let e = estadoInicial(c);
+  let e = comOperacao(estadoInicial(c), c);
   e = criarConta(e, { nome: 'Nubank', tipo: 'digital', moeda: 'BRL', saldoInicial: 1000, cor: '#888' }, c);
   e = criarConta(e, { nome: 'Inter', tipo: 'digital', moeda: 'BRL', saldoInicial: 0, cor: '#888' }, c);
   e = criarConta(e, { nome: 'Binance', tipo: 'carteiraCripto', moeda: 'USDT', saldoInicial: 100, cor: '#888' }, c);
@@ -33,7 +45,9 @@ describe('seed', () => {
     const v = validarEsquema(JSON.parse(JSON.stringify(e)));
     expect(v.ok).toBe(true);
     expect(verificarIntegridade(e)).toEqual([]);
-    expect(e.dias).toHaveLength(5);
+    expect(e.dias).toHaveLength(0);
+    expect(e.operacoes).toHaveLength(0);
+    expect(e.transacoes).toHaveLength(0);
     expect(e.categorias.filter((x) => x.escopo === 'pessoal')).toHaveLength(7);
     expect(e.categorias.filter((x) => x.escopo === 'operacional')).toHaveLength(7);
     expect(e.insumos.map((i) => `${i.nome} (${i.unidade})`)).toEqual(['Proxy (GB)', 'Gmail (unidade)', 'Perfil (unidade)', 'Chip (unidade)']);
@@ -224,8 +238,8 @@ describe('insumos e diário', () => {
 describe('backup', () => {
   it('mescla por id e descarta dias colidentes', () => {
     const { e } = base();
-    const outro = estadoInicial(ctx());
-    const importado: Estado = { ...outro, dias: outro.dias.map((d, i) => ({ ...d, id: `novo${i}`, operacaoId: e.operacoes[0]!.id })) };
+    const outro = comOperacao(estadoInicial(ctx()), ctx());
+    const importado: Estado = { ...outro, transacoes: [], dias: outro.dias.map((d, i) => ({ ...d, id: `novo${i}`, operacaoId: e.operacoes[0]!.id })) };
     const r = mesclarEstados(e, { ...importado, operacoes: [] , categorias: [], insumos: []});
     expect(r.descartados).toBe(5);
     expect(r.estado.dias).toHaveLength(5);
@@ -270,5 +284,48 @@ describe('importação de extrato', () => {
     expect(k).toMatchObject({ importadas: 1, ignoradas: 1 });
     expect(k.estado.faturas[0]?.total).toBe(100);
     expect(() => importarExtrato(e, { destino: { tipo: 'banco', id: brl }, linhas: [], manterSaldo: false }, c)).toThrow();
+  });
+});
+
+import { OBS_DIA_EXEMPLO, removerDadosExemplo, zerarDados } from './seed';
+
+describe('limpeza de dados de exemplo e zerar', () => {
+  function comExemploAntigo(c: Ctx): Estado {
+    const e = estadoInicial(c);
+    const op = { id: 'opx', nome: 'Operação exemplo', cliente: 'Exemplo', nicho: 'hot', dataInicio: '2026-03-11', status: 'ativa' as const, observacao: '' };
+    const dias = [0, 1].map((i) => ({ id: `dx${i}`, operacaoId: 'opx', data: `2026-03-1${i + 1}`, contasCriadas: 5, contasBanidas: 0, receita: 100, custoDireto: 10, observacao: OBS_DIA_EXEMPLO, fechado: false }));
+    return { ...e, operacoes: [op], dias };
+  }
+  it('remove a operação de exemplo antiga e é idempotente', () => {
+    const c = ctx();
+    const r = removerDadosExemplo(comExemploAntigo(c));
+    expect(r.removidos).toBe(3);
+    expect(r.estado.operacoes).toHaveLength(0);
+    expect(r.estado.dias).toHaveLength(0);
+    expect(removerDadosExemplo(r.estado).removidos).toBe(0);
+    const rot = executarRotinas(comExemploAntigo(c), c);
+    expect(rot.exemplosRemovidos).toBe(3);
+    expect(rot.mudou).toBe(true);
+  });
+  it('não remove dias reais nem a operação se o usuário a usou', () => {
+    const c = ctx();
+    let e = comExemploAntigo(c);
+    e = salvarDia(e, { operacaoId: 'opx', data: '2026-03-14', contasCriadas: 1, contasBanidas: 0, receita: 5, custoDireto: 0, observacao: 'real', consumos: [] }, c).estado;
+    const r = removerDadosExemplo(e);
+    expect(r.estado.dias.map((d) => d.observacao)).toEqual(['real']);
+    expect(r.estado.operacoes).toHaveLength(1);
+  });
+  it('zerar apaga dados e mantém perfil e preferências', () => {
+    const { e, c } = base();
+    const pref = { ...e, perfil: { nome: 'X', apelido: 'Y', avatarEmoji: '😎' }, config: { ...e.config, cotacaoUsdt: 5.5, tema: 'claro' as const } };
+    const z = zerarDados(pref, c);
+    expect(z.contas).toHaveLength(0);
+    expect(z.transacoes).toHaveLength(0);
+    expect(z.operacoes).toHaveLength(0);
+    expect(z.categorias.length).toBe(14);
+    expect(z.perfil.apelido).toBe('Y');
+    expect(z.config).toMatchObject({ cotacaoUsdt: 5.5, tema: 'claro' });
+    expect(z.config.ultimaOrigem).toBeUndefined();
+    expect(validarEsquema(JSON.parse(JSON.stringify(z))).ok).toBe(true);
   });
 });

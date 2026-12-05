@@ -1,5 +1,7 @@
 # Painel Financeiro (local-first, PWA)
 
+> Guia completo para desenvolvimento (arquitetura, regras, armadilhas e checklist): **[CLAUDE.md](CLAUDE.md)**.
+
 Painel pessoal e operacional que roda 100% no aparelho: sem backend, sem conta, sem telemetria.
 Os dados ficam num único documento cifrado (AES-GCM 256) no IndexedDB, aberto por um PIN de 6 dígitos.
 
@@ -98,6 +100,12 @@ pagamento de fatura, diário, compra de insumo, assinatura); `categoria.arquivad
 - **Notificações**: resumo do dia e alertas (limite diário/mensal, teto de categoria, gasto acima do dobro da média de
   30 dias). Limitação: sem servidor e com dados cifrados, só disparam com o app aberto e desbloqueado (ou ao desbloquear).
 - **Calculadora de ROI** (antes "Simulador"): calculadora simples no topo + simulação de operação.
+
+## Dados iniciais e limpeza
+
+O app começa limpo: só categorias-base e os insumos proxy (GB), gmail, perfil e chip. Versões antigas criavam uma
+"Operação exemplo" fictícia; ela é removida automaticamente ao desbloquear. Em Configurações → Zona de perigo há
+**Zerar dados** (apaga tudo, mantém PIN, perfil e preferências) e **Apagar tudo** (remove o cofre do aparelho).
 
 ## Backup remoto (opcional)
 

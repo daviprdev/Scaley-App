@@ -106,7 +106,9 @@ export const useApp = create<AppStore>((set, get) => ({
         const partes = [];
         if (r.assinaturasGeradas) partes.push(`${r.assinaturasGeradas} assinatura(s) lançada(s)`);
         if (r.faturasFechadas) partes.push(`${r.faturasFechadas} fatura(s) fechada(s)`);
-        toast(partes.join(' · '), 'info');
+        if (r.exemplosRemovidos) partes.push('dados de exemplo removidos');
+        const msg = partes.join(' · ');
+        toast(msg.charAt(0).toUpperCase() + msg.slice(1) + '.', 'info');
       }
       if (r.avisos.length) set({ avisos: r.avisos });
     } catch (err) {
