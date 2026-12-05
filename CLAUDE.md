@@ -81,6 +81,7 @@ src/
   store/persistencia.ts  persistir(): ÚNICO ponto de escrita em disco (debounce 400 ms, fila ordenada)
   store/visoes.ts        orquestra o motor para cada tela (view models). Componentes só leem daqui
   store/lancamento.ts    abre/fecha o lançamento rápido (Gasto/Ganho)
+  store/atualizacao.ts   atualização segura do app (service worker) e versão exibida
   hooks/                 bloqueio automático, sessão única entre abas, resumo diário, media queries
   components/ui/         primitivas (Modal=<dialog>, Campo, Lista responsiva, MenuAcoes, Metrica, Valor, Selo…)
   components/            Lancamento (bottom sheet), LinhaTransacao, GraficoAcumulado, SeloSaude, layout/Shell
@@ -189,7 +190,7 @@ em `domain/derivados.ts`. Excluir uma transação reverte saldo, fatura e estoqu
 - **Caracteres invisíveis** (NBSP, BOM) literais quebram o lint (`no-irregular-whitespace`): use escapes (`' '`, `'﻿'`).
 - **WebCrypto + TS ≥ 5.7:** use o tipo `Bytes = Uint8Array<ArrayBuffer>` de `lib/crypto/cripto.ts`.
 - **Recarregar a página bloqueia o cofre** (o estado vive só em memória). Em testes E2E navegue com `history.pushState` + `popstate`.
-- O service worker só existe no build (`npm run preview`). Após deploy, a nova versão entra no próximo carregamento.
+- O service worker só existe no build (`npm run preview`). Ver "Atualização do app no aparelho" na seção 10.
 - CSP bloqueia script inline: ferramentas de teste que injetam script precisam de `bypassCSP`.
 - `Modal` usa `<dialog>` nativo (top layer): menus dentro de células de tabela não podem estar em contêiner com `overflow-hidden`.
 
@@ -213,6 +214,18 @@ axe-core WCAG 2.1 AA sem violações, nenhuma requisição externa e nenhum erro
   assets imutáveis, cabeçalhos de segurança.
 - Branch de produção hoje: o branch padrão do repositório. Depois do merge no `main`, ajustar em Vercel → Settings → Git.
 - Não há variáveis de ambiente nem segredos: nada a configurar na Vercel.
+- **Produção hoje:** a Vercel usa `main` como branch de produção e o código está no branch do PR, então pushes viram
+  *preview*. Para publicar em produção sem merge: `create_deployment` com `target: "production"` e `deploymentId` do preview
+  (promover não funciona em deploy de preview). Depois do merge no `main`, cada push no `main` publica sozinho.
+
+### Atualização do app no aparelho (service worker)
+- `registerType: 'prompt'` + `clientsClaim` (`vite.config.ts`); lógica em `src/store/atualizacao.ts`.
+- O app procura versão nova ao abrir, ao voltar para a aba (`visibilitychange`), ao reconectar e a cada 30 min (`reg.update()`).
+- Cofre **bloqueado** → aplica na hora. Cofre **aberto** → aviso "Nova versão… Atualizar agora": grava o pendente (`descarregar()`),
+  manda `SKIP_WAITING` ao SW em espera e recarrega no `controllerchange`. Se a atualização estiver pendente e o cofre bloquear, aplica.
+- Nunca use `skipWaiting` automático: recarregar no meio de uma edição perderia dados e o JS antigo pediria chunks que já não existem.
+- Versão exibida em Configurações → Sobre (`__VERSAO_APP__` = commit da Vercel + data do build; `VERSAO_APP` sobrescreve, útil em testes).
+- Aparelhos com versões anteriores a este mecanismo atualizam ao fechar o app por completo e abrir de novo (às vezes duas vezes).
 
 ---
 

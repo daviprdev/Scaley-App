@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp, useEstado } from '@/store/app';
 import { useResumoDiario } from '@/hooks/useResumoDiario';
+import { aplicarAtualizacao, useAtualizacao } from '@/store/atualizacao';
 import { hojeISO } from '@/store/ctx';
 import { diasDesdeBackup, precisaAvisoBackup } from '@/store/visoes';
 import { LancamentoRapido } from '@/components/Lancamento';
@@ -51,6 +52,23 @@ function AvisoBackup() {
         <Link to="/backup" className="font-semibold underline underline-offset-2">
           Fazer backup
         </Link>
+      </div>
+    </div>
+  );
+}
+
+function AvisoAtualizacao() {
+  const disponivel = useAtualizacao((s) => s.disponivel);
+  const [ocupado, setOcupado] = useState(false);
+  if (!disponivel) return null;
+  return (
+    <div className="border-b border-borda bg-surface2 px-4 py-2 text-sm" role="status">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
+        <Icone nome="info" tamanho={16} />
+        <span className="min-w-0 flex-1">Nova versão do app disponível. Seus dados são salvos antes; depois é só digitar o PIN.</span>
+        <button type="button" className="btn-secundario" disabled={ocupado} onClick={() => { setOcupado(true); void aplicarAtualizacao(); }}>
+          {ocupado ? 'Atualizando…' : 'Atualizar agora'}
+        </button>
       </div>
     </div>
   );
@@ -166,6 +184,7 @@ export function Shell() {
             </div>
           </div>
         </header>
+        <AvisoAtualizacao />
         <AvisosRotina />
         <AvisoBackup />
 

@@ -5,6 +5,7 @@ import { atualizarConfig, NOTIFICACOES_PADRAO } from '@/domain/config';
 import type { ConfigNotificacoes } from '@/types/domain';
 import { notificar, pedirPermissao, permissaoAtual } from '@/lib/notificacoes';
 import { toast } from '@/store/toasts';
+import { VERSAO_APP } from '@/store/atualizacao';
 import { apagarCofre } from '@/lib/crypto/vault';
 import { zerarDados } from '@/domain/seed';
 import { useNavigate } from 'react-router-dom';
@@ -52,6 +53,10 @@ export default function Configuracoes() {
           <li><Link to="/backup" className="flex min-h-toque items-center justify-between px-3">Backup local e remoto <Icone nome="avancar" tamanho={16} /></Link></li>
           <li><Link to="/perfil" className="flex min-h-toque items-center justify-between px-3">Perfil e troca de PIN <Icone nome="avancar" tamanho={16} /></Link></li>
         </ul>
+      </Secao>
+
+      <Secao titulo="Sobre">
+        <p className="cartao p-4 text-sm">Versão do app: <span className="num">{VERSAO_APP}</span>. O app procura atualização ao abrir e a cada 30 minutos.</p>
       </Secao>
 
       <Secao titulo="Zona de perigo">

@@ -2,6 +2,20 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { execSync } from 'node:child_process';
+
+/** Versão exibida no app: commit da Vercel (ou do git local) + data do build. */
+function versaoApp(): string {
+  let commit = process.env.VERCEL_GIT_COMMIT_SHA ?? '';
+  if (!commit) {
+    try {
+      commit = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      commit = 'local';
+    }
+  }
+  return `${commit.slice(0, 7)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
 
 /**
  * CSP só no build: em dev o HMR precisa de ws/eval.
@@ -34,12 +48,14 @@ function csp(): Plugin {
 }
 
 export default defineConfig({
+  define: { __VERSAO_APP__: JSON.stringify(process.env.VERSAO_APP ?? versaoApp()) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     react(),
     csp(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': o app decide a hora de trocar de versão (nunca recarrega com dados não salvos).
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
@@ -63,6 +79,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        clientsClaim: true,
         // Nada externo é cacheado: o único tráfego externo é o backup remoto opcional.
         runtimeCaching: [],
       },
