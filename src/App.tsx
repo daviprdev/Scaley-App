@@ -17,6 +17,7 @@ const Cartoes = lazy(() => import('@/pages/Cartoes'));
 const Fatura = lazy(() => import('@/pages/Fatura'));
 const Categorias = lazy(() => import('@/pages/Categorias'));
 const Assinaturas = lazy(() => import('@/pages/Assinaturas'));
+const Gateways = lazy(() => import('@/pages/Gateways'));
 const Operacoes = lazy(() => import('@/pages/Operacoes'));
 const OperacaoDetalhe = lazy(() => import('@/pages/OperacaoDetalhe'));
 const Insumos = lazy(() => import('@/pages/Insumos'));
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: 'faturas/:id', element: s(<Fatura />) },
       { path: 'categorias', element: s(<Categorias />) },
       { path: 'assinaturas', element: s(<Assinaturas />) },
+      { path: 'gateways', element: s(<Gateways />) },
       { path: 'operacoes', element: s(<Operacoes />) },
       { path: 'operacoes/:id', element: s(<OperacaoDetalhe />) },
       { path: 'insumos', element: s(<Insumos />) },

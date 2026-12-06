@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Tema } from '@/types/domain';
 import { atualizarConfig, NOTIFICACOES_PADRAO } from '@/domain/config';
@@ -9,6 +9,9 @@ import { VERSAO_APP } from '@/store/atualizacao';
 import { apagarCofre } from '@/lib/crypto/vault';
 import { zerarDados } from '@/domain/seed';
 import { useNavigate } from 'react-router-dom';
+import { vincularConta, sincronizarAgora, desvincularConta } from '@/store/sync';
+import { usuarioSyncValido } from '@/lib/sync';
+import { dataHora } from '@/lib/format';
 import { lerValor, paraCampo } from '@/lib/format';
 import { executar, useEstado } from '@/store/app';
 import { Pagina, Secao } from '@/components/ui/Pagina';
@@ -53,6 +56,10 @@ export default function Configuracoes() {
           <li><Link to="/backup" className="flex min-h-toque items-center justify-between px-3">Backup local e remoto <Icone nome="avancar" tamanho={16} /></Link></li>
           <li><Link to="/perfil" className="flex min-h-toque items-center justify-between px-3">Perfil e troca de PIN <Icone nome="avancar" tamanho={16} /></Link></li>
         </ul>
+      </Secao>
+
+      <Secao titulo="Conta (sincronização entre aparelhos)">
+        <SyncConta />
       </Secao>
 
       <Secao titulo="Sobre">
@@ -174,5 +181,67 @@ function DialogoZerar({ aoFechar }: { aoFechar: () => void }) {
       <p className="text-sm">Todos os bancos, cartões, lançamentos, operações, insumos, assinaturas e simulações serão apagados. Se quiser guardar uma cópia antes, faça um backup. Digite <strong>ZERAR</strong> para confirmar.</p>
       <Campo rotulo="Confirmação" className="mt-3" value={texto} onChange={(ev) => setTexto(ev.target.value)} autoComplete="off" />
     </Modal>
+  );
+}
+
+/** Conta de sincronização: os dados sobem cifrados para o Supabase e baixam em qualquer aparelho. */
+function SyncConta() {
+  const e = useEstado();
+  const sync = e.config.sync;
+  const [usuario, setUsuario] = useState(sync?.usuario ?? '');
+  const [senha, setSenha] = useState('');
+  const [conf, setConf] = useState('');
+  const [modo, setModo] = useState<'mesclar' | 'substituir'>('mesclar');
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function vincular(ev: FormEvent) {
+    ev.preventDefault();
+    setErro(null);
+    if (!usuarioSyncValido(usuario)) return setErro('Informe um usuário/e-mail sem espaços (ex.: seu e-mail).');
+    if (senha.length < 8) return setErro('A senha da conta precisa ter ao menos 8 caracteres.');
+    if (senha !== conf) return setErro('As senhas não conferem.');
+    setOcupado(true);
+    try {
+      const msg = await vincularConta(usuario.trim(), senha, modo);
+      toast(msg, 'sucesso');
+      setSenha(''); setConf('');
+    } catch (err) {
+      setErro(err instanceof TypeError ? 'Sem conexão ou URL bloqueada.' : err instanceof Error ? err.message : 'Falha ao vincular a conta.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (sync) {
+    return (
+      <div className="cartao flex flex-col gap-3 p-4 text-sm">
+        <p>
+          Conta: <strong>{sync.usuario}</strong>
+          {sync.ultimaSync && <> · Última sincronização: {dataHora(sync.ultimaSync)}</>}
+        </p>
+        <p className="text-fraco">Os dados sobem cifrados com a senha da conta e baixam em qualquer aparelho que entrar nela. O servidor nunca vê seus valores.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primario" disabled={ocupado} onClick={async () => { setOcupado(true); const msg = await sincronizarAgora(); setOcupado(false); if (msg) toast(msg, 'info'); else toast('Sincronizado.', 'sucesso'); }}>Sincronizar agora</button>
+          <button type="button" className="btn-secundario text-neg" onClick={() => { desvincularConta(); toast('Conta desvinculada deste aparelho. Os dados locais continuam aqui.', 'info'); }}>Desvincular conta</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form className="cartao flex flex-col gap-4 p-4" onSubmit={vincular} noValidate>
+      <p className="text-sm text-fraco">
+        Sua conta guarda tudo o que você lançar e abre em qualquer dispositivo (celular e PC). Os dados são cifrados: a senha da conta é o que os protege — sem ela, ninguém (nem o servidor) consegue ler.
+      </p>
+      <Campo rotulo="Usuário ou e-mail da conta" value={usuario} onChange={(ev) => setUsuario(ev.target.value)} autoComplete="username" dica="Em outro aparelho, use o mesmo usuário e senha. Escolha um usuário só seu — os dados dele ficam separados dos demais." />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Campo rotulo="Senha da conta (8+ caracteres)" type="password" autoComplete="new-password" value={senha} onChange={(ev) => setSenha(ev.target.value)} />
+        <Campo rotulo="Repita a senha" type="password" autoComplete="new-password" value={conf} onChange={(ev) => setConf(ev.target.value)} />
+      </div>
+      <Opcoes rotulo="Se já existir dados nesta conta" valor={modo} aoMudar={setModo} opcoes={[{ valor: 'mesclar', rotulo: 'Mesclar com o que está aqui' }, { valor: 'substituir', rotulo: 'Trazer os dados da conta (descartar os daqui)' }]} />
+      {erro && <p className="text-sm font-medium text-neg" role="alert">{erro}</p>}
+      <div><button type="submit" className="btn-primario" disabled={ocupado}>{ocupado ? 'Vinculando…' : 'Criar conta / entrar'}</button></div>
+    </form>
   );
 }

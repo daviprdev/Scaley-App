@@ -19,6 +19,8 @@ export interface Config {
   metaGlobal: number | null;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
+  /** Conta de sincronização: os dados sobem cifrados para o Supabase e baixam em qualquer aparelho. */
+  sync?: SyncConfig;
   /** Preferências de lançamento rápido (para reduzir toques). */
   ultimaOrigem?: { tipo: 'banco' | 'cartao'; id: string };
   ultimaCategoria?: Partial<Record<Escopo, string>>;
@@ -40,6 +42,15 @@ export interface ConfigNotificacoes {
   alertaAcimaMedia: boolean;
   mostrarValores: boolean;
   ultimoResumo: DataISO | null;
+}
+
+export interface SyncConfig {
+  /** Identificador da conta (e-mail ou usuário). Não é segredo; define o caminho do blob. */
+  usuario: string;
+  /** Senha da sincronização: deriva a chave que cifra o blob na nuvem (não é o PIN). */
+  senha: string;
+  /** Última sincronização bem-sucedida (instante ISO). */
+  ultimaSync: string | null;
 }
 
 export interface Perfil {
@@ -125,6 +136,8 @@ export interface Transacao {
   operacaoId?: string;
   diaOperacaoId?: string;
   assinaturaId?: string;
+  /** Gateway de pagamento pelo qual a receita entrou (só em receitas). */
+  gatewayId?: string;
   vinculo?: VinculoTransacao;
   /** Chave da linha de extrato importada (evita importar duas vezes). */
   importId?: string;
@@ -170,6 +183,16 @@ export interface MovimentoEstoque {
   diaOperacaoId?: string;
   motivo?: string;
   criadoEm: string;
+}
+
+/** Gateway de pagamento (nicho adulto): por onde a receita entra e é sacada. */
+export interface Gateway {
+  id: string;
+  nome: string;
+  /** Taxa percentual informada (ex.: 0.15 = 15%), só informativa. */
+  taxa?: number;
+  ativo: boolean;
+  observacao: string;
 }
 
 export type StatusOperacao = 'simulada' | 'ativa' | 'pausada' | 'encerrada' | 'morta';
@@ -247,5 +270,6 @@ export interface Estado {
   operacoes: Operacao[];
   dias: DiaOperacao[];
   contasIg: ContaIg[];
+  gateways: Gateway[];
   simulacoes: Simulacao[];
 }

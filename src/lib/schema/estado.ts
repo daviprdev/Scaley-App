@@ -26,6 +26,13 @@ const config = obj({
   metaGlobal: anulavel(naoNeg),
   supabaseUrl: opcional(texto(300)),
   supabaseAnonKey: opcional(texto(2000)),
+  sync: opcional(
+    obj({
+      usuario: str({ min: 1, max: 100 }),
+      senha: str({ min: 8, max: 200 }),
+      ultimaSync: anulavel(instante),
+    }),
+  ),
   ultimaOrigem: opcional(obj({ tipo: origem, id })),
   ultimaCategoria: opcional(registro(id)),
   notificacoes: opcional(
@@ -62,6 +69,7 @@ const transacao = obj({
   id, escopo, tipo: um('despesa', 'receita', 'transferencia', 'ajuste'), valor, moeda, data,
   categoriaId: opcional(id), origem, contaId: opcional(id), contaDestinoId: opcional(id), cartaoId: opcional(id),
   faturaId: opcional(id), operacaoId: opcional(id), diaOperacaoId: opcional(id), assinaturaId: opcional(id),
+  gatewayId: opcional(id),
   vinculo: opcional(um('pagamentoFatura', 'diaReceita', 'diaCusto', 'compraInsumo', 'assinatura')),
   importId: opcional(texto(400)),
   descricao: texto(300), criadoEm: instante,
@@ -80,6 +88,10 @@ const insumo = obj({
 const movimento = obj({
   id, insumoId: id, tipo: um('compra', 'consumo', 'ajuste'), quantidade: valor, custoUnitario: naoNeg, data,
   transacaoId: opcional(id), diaOperacaoId: opcional(id), motivo: opcional(texto(200)), criadoEm: instante,
+});
+
+const gateway = obj({
+  id, nome: str({ min: 1, max: 60 }), taxa: opcional(num({ min: 0, max: 1 })), ativo: bool, observacao: texto(300),
 });
 
 const operacao = obj({
@@ -110,13 +122,17 @@ export const esquemaEstado = obj({
   config, perfil,
   contas: lista(conta), cartoes: lista(cartao), faturas: lista(fatura), categorias: lista(categoria),
   transacoes: lista(transacao), assinaturas: lista(assinatura), insumos: lista(insumo), movimentos: lista(movimento),
-  operacoes: lista(operacao), dias: lista(diaOperacao), contasIg: lista(contaIg), simulacoes: lista(simulacao),
+  operacoes: lista(operacao), dias: lista(diaOperacao), contasIg: lista(contaIg), gateways: lista(gateway), simulacoes: lista(simulacao),
 });
 
 export type ResultadoValidacao = { ok: true; estado: Estado } | { ok: false; erros: string[] };
 
-/** Migrações futuras entram aqui (versão N → N+1). Hoje só existe a v1. */
+/** Migrações: versões antigas sem gateways ganham a lista vazia. */
 export function migrar(bruto: unknown): unknown {
+  if (bruto && typeof bruto === 'object' && !Array.isArray(bruto)) {
+    const e = bruto as Record<string, unknown>;
+    if (!('gateways' in e)) return { ...e, gateways: [] };
+  }
   return bruto;
 }
 

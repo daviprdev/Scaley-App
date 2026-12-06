@@ -15,6 +15,7 @@ export const NAV_PRINCIPAL: ItemNav[] = [
   { para: '/operacoes', rotulo: 'Operações', icone: 'operacao' },
   { para: '/insumos', rotulo: 'Insumos', icone: 'insumo' },
   { para: '/assinaturas', rotulo: 'Assinaturas', icone: 'recorrente' },
+  { para: '/gateways', rotulo: 'Gateways', icone: 'cartao' },
   { para: '/categorias', rotulo: 'Categorias', icone: 'categoria' },
   { para: '/calculadora', rotulo: 'Calculadora de ROI', icone: 'simulador' },
   { para: '/relatorios', rotulo: 'Relatórios', icone: 'relatorio' },

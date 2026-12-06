@@ -47,6 +47,7 @@ function Formulario({ pedido }: { pedido: PedidoLancamento }) {
   const [data, setData] = useState(editando?.data ?? hojeISO());
   const [descricao, setDescricao] = useState(editando?.descricao ?? '');
   const [operacaoId, setOperacaoId] = useState(editando?.operacaoId ?? pedido.operacaoId ?? '');
+  const [gatewayId, setGatewayId] = useState(editando?.gatewayId ?? '');
   const [mais, setMais] = useState(!!editando?.operacaoId || !!pedido.operacaoId);
   const [tentou, setTentou] = useState(false);
 
@@ -61,6 +62,7 @@ function Formulario({ pedido }: { pedido: PedidoLancamento }) {
   const cartoes = e.cartoes.filter((c) => c.ativo);
   const categorias = e.categorias.filter((c) => !c.arquivada).sort((a, b) => a.escopo.localeCompare(b.escopo) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const operacoes = e.operacoes.filter((o) => o.status !== 'encerrada' || o.id === operacaoId);
+  const gatewaysAtivos = e.gateways.filter((g) => g.ativo || g.id === gatewayId);
   const categoria = categorias.find((c) => c.id === categoriaId);
   const escopo: Escopo = categoria?.escopo ?? (operacaoId ? 'operacional' : (editando?.escopo ?? 'pessoal'));
 
@@ -88,6 +90,7 @@ function Formulario({ pedido }: { pedido: PedidoLancamento }) {
       contaId: origem.tipo === 'banco' ? origem.id : undefined,
       cartaoId: origem.tipo === 'cartao' ? origem.id : undefined,
       operacaoId: operacaoId || undefined,
+      gatewayId: gatewayId || undefined,
       descricao,
     };
     const chaveCat = tipo === 'despesa' ? 'pessoal' : 'operacional';
@@ -199,6 +202,17 @@ function Formulario({ pedido }: { pedido: PedidoLancamento }) {
                 <Selecao rotulo="Operação (opcional)" value={operacaoId} onChange={(ev) => setOperacaoId(ev.target.value)} dica="Etiqueta o lançamento. Churn e ROI da operação vêm do diário.">
                   <option value="">Nenhuma</option>
                   {operacoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                </Selecao>
+              )}
+              {gatewaysAtivos.length > 0 && (
+                <Selecao
+                  rotulo="Gateway (opcional)"
+                  value={gatewayId}
+                  onChange={(ev) => setGatewayId(ev.target.value)}
+                  dica={tipo === 'receita' ? 'Por qual gateway o dinheiro entrou. Acompanhe o sacado/a sacar em Gateways.' : 'Marca o saque/retirada deste gateway.'}
+                >
+                  <option value="">Nenhum</option>
+                  {gatewaysAtivos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
                 </Selecao>
               )}
             </>

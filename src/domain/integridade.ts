@@ -14,6 +14,7 @@ export function verificarIntegridade(e: Estado): string[] {
   const operacoes = ids(e.operacoes);
   const dias = ids(e.dias);
   const insumos = ids(e.insumos);
+  const gateways = ids(e.gateways);
   const transacoes = ids(e.transacoes);
   const moedaConta = new Map(e.contas.map((c) => [c.id, c.moeda]));
 
@@ -22,7 +23,7 @@ export function verificarIntegridade(e: Estado): string[] {
   };
   unicos('contas', e.contas); unicos('cartões', e.cartoes); unicos('faturas', e.faturas); unicos('categorias', e.categorias);
   unicos('transações', e.transacoes); unicos('assinaturas', e.assinaturas); unicos('insumos', e.insumos);
-  unicos('movimentos', e.movimentos); unicos('operações', e.operacoes); unicos('dias', e.dias);
+  unicos('movimentos', e.movimentos); unicos('operações', e.operacoes); unicos('dias', e.dias); unicos('gateways', e.gateways);
 
   for (const c of e.cartoes) if (!contas.has(c.bancoPagadorId)) erros.push(`cartão ${c.nome}: banco pagador inexistente`);
   for (const f of e.faturas) if (!cartoes.has(f.cartaoId)) erros.push(`fatura ${f.id}: cartão inexistente`);
@@ -45,6 +46,10 @@ export function verificarIntegridade(e: Estado): string[] {
     if (t.categoriaId && !categorias.has(t.categoriaId)) erros.push(`${r}: categoria inexistente`);
     if (t.operacaoId && !operacoes.has(t.operacaoId)) erros.push(`${r}: operação inexistente`);
     if (t.diaOperacaoId && !dias.has(t.diaOperacaoId)) erros.push(`${r}: dia de operação inexistente`);
+    if (t.gatewayId) {
+      if (!gateways.has(t.gatewayId)) erros.push(`${r}: gateway inexistente`);
+      else if (t.tipo !== 'receita' && t.tipo !== 'despesa') erros.push(`${r}: gateway só em receita ou saque (despesa)`);
+    }
     if (erros.length > 50) break;
   }
 

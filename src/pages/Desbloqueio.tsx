@@ -1,14 +1,14 @@
-/** Criação do cofre (PIN + código de recuperação), desbloqueio e recuperação. */
+/** Criação do cofre (conta + PIN + código de recuperação), desbloqueio e recuperação. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { VERSAO_ESTADO, type Estado } from '@/types/domain';
-import { estadoInicial } from '@/domain/seed';
+import type { Estado } from '@/types/domain';
 import { recalcular } from '@/domain/derivados';
 import { verificarIntegridade } from '@/domain/integridade';
 import { pinValido } from '@/lib/crypto/cripto';
-import { abrirComPin, apagarCofre, criarCofre, ErroCofre, estadoTentativas, recuperarComCodigo } from '@/lib/crypto/vault';
+import { abrirComPin, apagarCofre, ErroCofre, estadoTentativas, recuperarComCodigo } from '@/lib/crypto/vault';
 import { validarEsquema } from '@/lib/schema/estado';
+import { usuarioSyncValido } from '@/lib/sync';
+import { criarCofreComConta, type CredenciaisConta } from '@/store/sync';
 import { useApp } from '@/store/app';
-import { ctxAgora } from '@/store/ctx';
 import { Icone } from '@/components/ui/Icone';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
@@ -111,29 +111,44 @@ function CodigoRecuperacao({ codigo, aoContinuar }: { codigo: string; aoContinua
 }
 
 export function TelaCriar() {
-  const [etapa, setEtapa] = useState<'pin' | 'confirmar' | 'criando' | 'codigo'>('pin');
+  const [etapa, setEtapa] = useState<'conta' | 'pin' | 'confirmar' | 'criando' | 'codigo'>('conta');
+  const [usuario, setUsuario] = useState('');
+  const [senha, setSenha] = useState('');
+  const [confSenha, setConfSenha] = useState('');
+  const conta = useRef<CredenciaisConta | null>(null);
   const [pin, setPin] = useState('');
   const [conf, setConf] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const sessao = useRef<{ chave: CryptoKey; estado: Estado; codigo: string } | null>(null);
 
   async function criar() {
     setEtapa('criando');
+    setOcupado(true);
     try {
-      const estado = estadoInicial(ctxAgora());
-      const r = await criarCofre(pin, estado, VERSAO_ESTADO);
-      sessao.current = { chave: r.chave, estado, codigo: r.codigoRecuperacao };
+      const r = await criarCofreComConta(pin, conta.current!);
+      sessao.current = { chave: r.chave, estado: r.estado, codigo: r.codigoRecuperacao };
       setEtapa('codigo');
     } catch (err) {
-      setErro(err instanceof Error ? err.message : 'Falha ao criar o cofre.');
+      setErro(err instanceof Error ? err.message : 'Falha ao criar a conta.');
       setEtapa('pin');
+    } finally {
+      setOcupado(false);
     }
   }
 
   function enviar(ev: FormEvent) {
     ev.preventDefault();
     setErro(null);
-    if (etapa === 'pin') {
+    if (etapa === 'conta') {
+      if (!usuarioSyncValido(usuario)) return setErro('Informe um usuário ou e-mail sem espaços.');
+      if (senha.length < 8) return setErro('A senha precisa ter ao menos 8 caracteres.');
+      if (senha !== confSenha) return setErro('As senhas não conferem.');
+      conta.current = { usuario: usuario.trim(), senha };
+      setSenha('');
+      setConfSenha('');
+      setEtapa('pin');
+    } else if (etapa === 'pin') {
       if (!pinValido(pin)) return setErro('O PIN precisa ter exatamente 6 dígitos.');
       if (/^(\d)\1{5}$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) {
         return setErro('Evite PIN óbvio (repetido ou sequencial).');
@@ -157,10 +172,29 @@ export function TelaCriar() {
     );
   }
 
+  const titulo =
+    etapa === 'conta' ? 'Criar sua conta' : etapa === 'confirmar' ? 'Confirme o PIN' : etapa === 'criando' ? 'Criando conta…' : 'Crie seu PIN';
   return (
-    <Moldura titulo={etapa === 'confirmar' ? 'Confirme o PIN' : 'Crie seu PIN'}>
-      <p className="mb-4 text-sm text-fraco">Tudo fica só neste aparelho, cifrado com AES-GCM. O PIN deriva a chave (PBKDF2, 600.000 iterações).</p>
+    <Moldura titulo={titulo}>
+      {etapa === 'conta' && (
+        <p className="mb-4 text-sm text-fraco">
+          Sua conta guarda tudo o que você lançar: entre com ela em qualquer celular ou computador e os dados aparecem lá.
+          Os dados saem cifrados do aparelho — nem o servidor consegue ler.
+        </p>
+      )}
+      {etapa !== 'conta' && (
+        <p className="mb-4 text-sm text-fraco">
+          PIN de 6 dígitos: desbloqueio rápido do dia a dia neste aparelho. Tudo fica cifrado com AES-GCM.
+        </p>
+      )}
       <form onSubmit={enviar} className="flex flex-col gap-4" noValidate>
+        {etapa === 'conta' && (
+          <>
+            <CampoTexto id="conta-usuario" rotulo="Usuário ou e-mail" valor={usuario} aoMudar={setUsuario} autoFocus dica="Só você tem esse usuário — é por ele que seus dados são encontrados." />
+            <CampoSenha id="conta-senha" rotulo="Senha da conta" valor={senha} aoMudar={setSenha} dica="Mínimo 8 caracteres. Ela cifra seus dados: sem ela, ninguém lê — nem o servidor. Guarde bem. Esquecer a senha = perder o acesso aos dados da conta." />
+            <CampoSenha id="conta-conf" rotulo="Repita a senha" valor={confSenha} aoMudar={setConfSenha} />
+          </>
+        )}
         {etapa === 'pin' && <CampoPin id="pin-novo" rotulo="Novo PIN" valor={pin} aoMudar={setPin} autoFocus />}
         {etapa === 'confirmar' && <CampoPin id="pin-conf" rotulo="Repita o PIN" valor={conf} aoMudar={setConf} autoFocus />}
         {erro && (
@@ -168,9 +202,14 @@ export function TelaCriar() {
             {erro}
           </p>
         )}
-        <button type="submit" className="btn-primario" disabled={etapa === 'criando'}>
-          {etapa === 'criando' ? 'Gerando chaves…' : etapa === 'pin' ? 'Continuar' : 'Criar cofre'}
+        <button type="submit" className="btn-primario" disabled={ocupado}>
+          {ocupado ? 'Criando…' : etapa === 'conta' ? 'Continuar' : etapa === 'pin' ? 'Continuar' : 'Criar conta e entrar'}
         </button>
+        {etapa === 'conta' && (
+          <p className="text-xs text-fraco">
+            Já tem conta? Use o mesmo usuário e senha aqui: os dados dela vêm para este aparelho.
+          </p>
+        )}
         {etapa === 'confirmar' && (
           <button type="button" className="btn-fantasma" onClick={() => (setEtapa('pin'), setPin(''), setConf(''))}>
             Voltar
@@ -178,6 +217,26 @@ export function TelaCriar() {
         )}
       </form>
     </Moldura>
+  );
+}
+
+function CampoTexto({ id, rotulo, valor, aoMudar, autoFocus, dica }: { id: string; rotulo: string; valor: string; aoMudar: (v: string) => void; autoFocus?: boolean; dica?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="rotulo">{rotulo}</label>
+      <input id={id} type="text" inputMode="email" autoComplete="username" className="campo" value={valor} onChange={(ev) => aoMudar(ev.target.value)} autoFocus={autoFocus} aria-describedby={`${id}-dica`} />
+      {dica && <p id={`${id}-dica`} className="mt-1 text-xs text-fraco">{dica}</p>}
+    </div>
+  );
+}
+
+function CampoSenha({ id, rotulo, valor, aoMudar, dica }: { id: string; rotulo: string; valor: string; aoMudar: (v: string) => void; dica?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="rotulo">{rotulo}</label>
+      <input id={id} type="password" autoComplete="new-password" className="campo" value={valor} onChange={(ev) => aoMudar(ev.target.value)} aria-describedby={`${id}-dica`} />
+      {dica && <p id={`${id}-dica`} className="mt-1 text-xs text-fraco">{dica}</p>}
+    </div>
   );
 }
 

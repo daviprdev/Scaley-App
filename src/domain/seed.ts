@@ -53,6 +53,7 @@ export function estadoInicial(ctx: Ctx): Estado {
     operacoes: [],
     dias: [],
     contasIg: [],
+    gateways: [],
     simulacoes: [],
   };
 }

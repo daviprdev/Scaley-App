@@ -297,6 +297,8 @@ export interface DadosLancamento {
   contaId?: string;
   cartaoId?: string;
   operacaoId?: string;
+  /** Gateway de pagamento (só receita em banco). */
+  gatewayId?: string;
   descricao: string;
 }
 
@@ -330,6 +332,11 @@ export function lancar(
     buscar(e.operacoes, d.operacaoId, 'Operação');
     exigir(d.escopo === 'operacional', 'Só lançamentos operacionais podem ter operação.');
   }
+  if (d.gatewayId) {
+    buscar(e.gateways, d.gatewayId, 'Gateway');
+    exigir(d.origem === 'banco', 'Gateway só em lançamentos de banco.');
+    exigir(d.tipo === 'receita' || d.tipo === 'despesa', 'Gateway só em ganho ou saque (gasto).');
+  }
 
   let estado = e;
   let t: Transacao;
@@ -341,6 +348,7 @@ export function lancar(
     data,
     categoriaId: d.categoriaId || undefined,
     operacaoId: d.operacaoId || undefined,
+    gatewayId: d.gatewayId || undefined,
     diaOperacaoId: op.diaOperacaoId,
     assinaturaId: op.assinaturaId,
     vinculo: op.vinculo,

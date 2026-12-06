@@ -3,6 +3,7 @@ export * from './derivados';
 export * from './financeiro';
 export * from './assinaturas';
 export * from './insumos';
+export * from './gateways';
 export * from './operacoes';
 export * from './rotinas';
 export * from './config';

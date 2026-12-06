@@ -38,6 +38,7 @@ export function mesclarEstados(atual: Estado, importado: Estado): { estado: Esta
     operacoes: unir(atual.operacoes, importado.operacoes),
     dias: unir(atual.dias, semColisao.dias),
     contasIg: unir(atual.contasIg, importado.contasIg),
+    gateways: unir(atual.gateways, importado.gateways),
     simulacoes: unir(atual.simulacoes, importado.simulacoes),
   };
   const erros = verificarIntegridade(mesclado);
