@@ -33,7 +33,8 @@ export async function enviarSync(url: string, anonKey: string, usuario: string, 
   if (!r.ok) throw new ErroBackup(`Supabase recusou o envio (${r.status}). Verifique o bucket e as políticas.`);
 }
 
-/** Baixa o blob da conta; null se a conta ainda não tem dados (404). */
+/** Baixa o blob da conta; null se a conta ainda não tem dados.
+ *  O Storage responde 404 — ou 400 com código NoSuchKey — quando o objeto não existe. */
 export async function baixarSync(url: string, anonKey: string, usuario: string): Promise<string | null> {
   const r = await fetch(urlObjeto(url, caminhoSync(usuario)), {
     headers: cabecalhos(anonKey),
@@ -42,7 +43,12 @@ export async function baixarSync(url: string, anonKey: string, usuario: string):
     cache: 'no-store',
   });
   if (r.status === 404) return null;
-  if (!r.ok) throw new ErroBackup(`Não foi possível baixar da conta (${r.status}).`);
+  if (!r.ok) {
+    // Supabase devolve 400 com { code: 'NoSuchKey' } para objeto inexistente: conta nova.
+    const corpo = await r.text().catch(() => '');
+    if (corpo.includes('NoSuchKey') || corpo.includes('not_found')) return null;
+    throw new ErroBackup(`Não foi possível baixar da conta (${r.status}).`);
+  }
   return r.text();
 }
 

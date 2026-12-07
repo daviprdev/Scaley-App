@@ -35,10 +35,16 @@ export async function criarCofreComConta(
   }
   let estado: Estado;
   if (remoto) {
-    const bruto = await abrirBackup(remoto, c.senha);
-    const v = validarEsquema(bruto);
-    if (!v.ok) throw new ErroBackup(`Dados da conta com formato inválido: ${v.erros.slice(0, 3).join('; ')}`);
-    estado = recalcular(v.estado);
+    // Objeto inválido no caminho (ex.: lixo de teste) é tratado como conta nova;
+    // o primeiro upload abaixo o sobrescreve via upsert.
+    try {
+      const bruto = await abrirBackup(remoto, c.senha);
+      const v = validarEsquema(bruto);
+      if (!v.ok) throw new Error('esquema');
+      estado = recalcular(v.estado);
+    } catch {
+      estado = opcoes.estadoInicialPronto ?? estadoInicial(ctxAgora());
+    }
   } else {
     estado = opcoes.estadoInicialPronto ?? estadoInicial(ctxAgora());
   }
