@@ -6,7 +6,9 @@
 import { BUCKET_REMOTO, ErroBackup } from './backup';
 
 export function caminhoSync(usuario: string): string {
-  return `sync/${encodeURIComponent(usuario.trim().toLowerCase())}/cofre.json`;
+  // O Storage não aceita '%40' no caminho: higieniza para [a-z0-9-].
+  const slug = usuario.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'conta';
+  return `sync/${slug}/cofre.json`;
 }
 
 function urlObjeto(base: string, caminho: string): string {
