@@ -21,7 +21,7 @@ import { Icone } from '@/components/ui/Icone';
 import { confirmar } from '@/components/ui/confirmacao';
 
 const TIPOS: Record<TipoConta, string> = { corrente: 'Corrente', digital: 'Digital', poupanca: 'Poupança', carteiraCripto: 'Carteira cripto' };
-const CORES = ['#8B93A1', '#7C8DB5', '#8AA39B', '#A59482', '#9B8BB0', '#A08A8A'];
+const CORES = ['#F97316', '#2563EB', '#DC2626', '#000000', '#7C3AED', '#16A34A'];
 
 type Dialogo = { tipo: 'conta'; conta?: ContaBancaria } | { tipo: 'ajuste'; conta: ContaBancaria } | { tipo: 'transferir'; origem?: ContaBancaria } | { tipo: 'historico'; conta: ContaBancaria } | null;
 
