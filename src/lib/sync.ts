@@ -45,7 +45,7 @@ export async function baixarSync(url: string, anonKey: string, usuario: string):
 }
 
 export function usuarioSyncValido(u: string): boolean {
-  return /^[^\s@]{1,100}$/.test(u.trim());
+  return /^\S{1,100}$/.test(u.trim());
 }
 
 export function senhaSyncValida(s: string): boolean {
